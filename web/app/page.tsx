@@ -27,9 +27,6 @@ export default function Page() {
           <p className="rise mt-7 max-w-xl text-[clamp(1.15rem,0.9rem+0.6vw,1.45rem)] font-medium leading-snug tracking-[-0.015em]" style={d(420)}>
             Negotiates with AI shopping agents, sees through every bluff, and closes near the most each buyer will really pay.
           </p>
-          <p className="rise mt-3 max-w-xl text-[15px] text-muted" style={d(470)}>
-            A drop-in seller agent for stores that sell to AI buyers. One HTTP endpoint, plain JSON bids, about a millisecond a turn.
-          </p>
           <div className="rise mt-8 flex flex-wrap gap-3" style={d(520)}>
             <Link href="/demo" className="btn-primary h-11 px-6">Open the live demo</Link>
             <a href="#film" className="btn h-11 px-5">Watch the film</a>
@@ -48,8 +45,8 @@ export default function Page() {
         </dl>
       </section>
 
-      <Section id="film" title="See it run." lede="The live demo, recorded: a bench across four kinds of LLM buyer, every move explained, and a prompt injection that changes nothing.">
-        <video className="w-full rounded-3xl border border-line bg-white" src="/film/beluga.mp4" poster="/film/beluga-poster.jpg" muted loop playsInline controls preload="metadata" />
+      <Section id="film" title="Thirty seconds of Beluga." lede="Every kind of buyer. One seller that doesn't fold.">
+        <video className="pointer-events-none w-full rounded-3xl" src="/film/beluga.mp4" poster="/film/beluga-poster.jpg" autoPlay muted loop playsInline preload="auto" aria-label="Beluga in thirty seconds" />
       </Section>
 
       <Section id="results" title="Measured where it counts: against real LLM buyers." lede="Paired, repeated runs with the official scorer. No hand-picked negotiations.">

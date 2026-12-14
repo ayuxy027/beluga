@@ -78,7 +78,7 @@ in typed bids are read by code, and the person confirms the bid before it is sen
 |---|---|
 | `seller.py`, `shop.py`, `belief.py`, `plan.py`, `persona.py`, `head.py` | The seller and Pod |
 | `api.py`, `reader.py`, `web/` | HTTP API, the reader, and the web app (landing page, `/demo` with parallel benches cached in SQLite, `/research`) |
-| `film/` | The product film: the live demo recorded in Chrome (`bun run record`), zoomed and captioned with Remotion (`bun run render`) |
+| `film/` | The 37-second product film, made in code with Remotion (`bun run render`); every number in it is measured |
 | `test.py`, `bench.py`, `crowd.py`, `llm.py`, `shopper.py`, `trial.py` | Tests, scripted buyers and LLM buyers |
 | `learn/` | Judge, case libraries, Pod training, red team, fuzzing and hunting tools |
 | `forge/` | Scripted buyer families, domain-randomised archetypes, red-team and evolved attacks |
