@@ -7,6 +7,9 @@ import type { Done, Explanation, Line, Message, Product, ReadResult, Turn, Watch
 
 type Prices = Record<string, number>
 import { PriceChart } from './chart'
+import { Whale } from './whale'
+import { Graphs } from './graphs'
+import { Logo } from './logo'
 
 const ROUNDS = 10
 const LAYERS: Record<string, { label: string; tone: string }> = {
@@ -32,39 +35,179 @@ export default function Page() {
       .catch(() => setOffline(true))
   }, [])
 
+  const head = "The seller AI buyers can't talk down.".split(' ')
+
   return (
-    <div className="mx-auto max-w-7xl px-5 py-6 lg:px-8">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Logo />
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight">Beluga</h1>
-            <p className="text-sm text-muted">A selling agent for AI buyers: profitable, within policy, honest.</p>
+    <div>
+      <nav className="sticky top-0 z-20 bg-canvas/70 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 lg:px-8">
+          <a href="#top" className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.03em]"><Logo /> beluga</a>
+          <div className="flex items-center gap-1 text-sm text-muted">
+            {[['#results', 'Results'], ['#demo', 'Demo'], ['#how', 'How it decides'], ['/research', 'Research']].map(([h, l]) => (
+              <a key={h} href={h} className="hidden rounded-full px-3 py-1.5 transition hover:text-ink sm:block">{l}</a>
+            ))}
+            <a href="#demo" className="btn-primary ml-2 inline-flex items-center">Try it</a>
           </div>
         </div>
-        <nav className="flex rounded-lg border border-line bg-white p-1 text-sm shadow-sm">
+      </nav>
+
+      <header id="top" className="relative -mt-16 h-[100svh] min-h-[760px] overflow-hidden">
+        <Whale className="absolute inset-0" />
+        <div aria-hidden className="pointer-events-none absolute left-0 top-0 h-[62%] w-[72%] bg-[radial-gradient(ellipse_at_28%_42%,var(--color-canvas)_45%,transparent_70%)]" />
+        <div className="relative mx-auto max-w-6xl px-5 pt-[17vh] lg:px-8">
+          <p className="eyebrow rise">Seller agent · for AI buyers</p>
+          <h1 className="mt-5 max-w-[15ch] text-[clamp(2.8rem,1rem+5.2vw,6rem)] font-semibold leading-[0.93] tracking-[-0.055em]" aria-label={head.join(' ')}>
+            {head.map((w, k) => <span key={k} aria-hidden className="rise mr-[0.2em] inline-block" style={{ '--d': `${60 + k * 45}ms` } as React.CSSProperties}>{w}</span>)}
+          </h1>
+          <p className="rise mt-7 max-w-md text-xl font-medium leading-snug tracking-tight text-ink" style={{ '--d': '420ms' } as React.CSSProperties}>
+            Reads the bid, never the pitch.
+          </p>
+          <div className="rise mt-8 flex flex-wrap gap-3" style={{ '--d': '520ms' } as React.CSSProperties}>
+            <a href="#demo" onClick={() => setMode('watch')} className="btn-primary inline-flex items-center">Watch it negotiate</a>
+            <a href="#demo" onClick={() => setMode('play')} className="btn inline-flex items-center">Try to talk it down</a>
+          </div>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-6xl px-5 lg:px-8">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-4">
+          {STATS.map(([v, l]) => (
+            <div key={l} className="bg-canvas px-5 py-6">
+              <dt className="sr-only">{l}</dt>
+              <dd className="text-4xl font-semibold tracking-tight tabular">{v}</dd>
+              <dd className="mt-1 text-sm text-muted">{l}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <Section id="results" eyebrow="Results" title="Measured where it counts: against real LLM buyers."
+        lede="Every number below is paired, repeated and measured with the official scorer. No hand-picked runs.">
+        <Graphs />
+      </Section>
+
+      <Section id="demo" eyebrow="Live" title="Watch it negotiate, or try to talk it down."
+        lede="This is the real seller, running on this machine. Every move shows which layer decided it, and why.">
+        <div className="mb-6 inline-flex rounded-full border border-line bg-white p-1 text-sm">
           {(['watch', 'play'] as const).map(m => (
             <button key={m} onClick={() => setMode(m)}
-              className={`rounded-md px-4 py-1.5 font-medium transition ${mode === m ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>
+              className={`rounded-full px-4 py-1.5 font-medium transition ${mode === m ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>
               {m === 'watch' ? 'Watch a negotiation' : 'Negotiate yourself'}
             </button>
           ))}
-        </nav>
-      </header>
-
-      {offline && (
-        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          The Beluga API is not reachable. Start it with <code className="font-mono">python3 api.py</code> in the repository root.
         </div>
-      )}
+        {offline && (
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            The Beluga API is not reachable. Start it with <code className="font-mono">python3 api.py</code> in the repository root.
+          </div>
+        )}
+        {mode === 'watch' ? <WatchView buyers={buyers} list={list} /> : <PlayView catalog={catalog} list={list} />}
+      </Section>
 
-      {mode === 'watch' ? <WatchView buyers={buyers} list={list} /> : <PlayView catalog={catalog} list={list} />}
+      <Section id="how" eyebrow="Architecture" title="Eight steps, every turn, in about a millisecond."
+        lede="Deterministic where it must be, learned only where measurement says the plan is wrong.">
+        <ol className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map(([name, text], k) => (
+            <li key={name} className="bg-canvas p-5">
+              <div className="font-mono text-xs text-muted">{String(k + 1).padStart(2, '0')}</div>
+              <div className="mt-3 font-semibold tracking-tight">{name}</div>
+              <p className="mt-1.5 text-sm text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
 
-      <footer className="mt-10 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-5 text-xs text-muted">
-        <span>Deterministic core · Pod head · hard shield on every line</span>
-        <span>The buyer's words never set a price</span>
-        <span>About 1 ms per turn, offline</span>
+      <Section id="research" eyebrow="Research" title="Every claim is measured, not written."
+        lede="Labels come from replaying negotiations, attacks come from evolution, and a change ships only if it wins against LLM buyers.">
+        <div className="grid gap-4 md:grid-cols-2">
+          <Finding k="Measured labels" big="30 features" sub="per decision state">
+            A counterfactual judge replays each negotiation with every legal move, using the same random numbers, and scores
+            the outcomes with the official scorer. Pod learns from those measured gains, never from hand-written rules.
+          </Finding>
+          <Finding k="Pod, the learned head" big="k = 40" sub="nearest measured cases, lower confidence bound">
+            Pod may only veto Beluga&apos;s one-time counter, and only when similar measured negotiations show it losing with
+            confidence. A head that can only say &ldquo;no&rdquo; cannot make the seller worse than its plan.
+          </Finding>
+          <Finding k="Evolutionary red team" big="16.3 → 49.6" sub="mean loss of bred attackers, 7 generations">
+            140,000 buyers were bred on Modal to beat Beluga. The search worked; none of the 800 confirmed attacks behaves like
+            a plausible LLM buyer. The 24 strongest plausible ones are now a permanent test set.
+          </Finding>
+          <Finding k="Hostile negotiations" big="350,000" sub="0 violations · 0 crashes · slowest reply 0.25 s">
+            Malformed messages, prices above list or below cost, NaN, emoji-only turns, Devanagari digits, injected
+            instructions. Eight invariants checked on every one of over 1.3 million replies.
+          </Finding>
+        </div>
+        <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-white">
+          <div className="border-b border-line px-5 py-3 eyebrow">Ship only what wins against LLM buyers</div>
+          <table className="w-full text-sm">
+            <tbody>
+              {LEDGER.map(([change, result, shipped]) => (
+                <tr key={change} className="border-b border-line last:border-0">
+                  <td className="px-5 py-3">{change}</td>
+                  <td className="px-5 py-3 font-mono text-xs text-muted tabular">{result}</td>
+                  <td className="px-5 py-3 text-right">
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${shipped ? 'bg-ink text-white' : 'bg-canvas text-muted ring-1 ring-line'}`}>
+                      {shipped ? 'Shipped' : 'Rejected'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <footer className="mx-auto mt-24 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-8 text-sm text-muted lg:px-8">
+        <span className="flex items-center gap-2 font-semibold tracking-tight text-ink"><Logo /> beluga</span>
+        <span>Standard-library Python · offline · no cost per negotiation</span>
       </footer>
+    </div>
+  )
+}
+
+const STATS = [
+  ['350,000', 'hostile negotiations, 0 violations'],
+  ['+0.73', 'points over the planner vs LLM buyers'],
+  ['59.1', 'reference score, example seller 48.5'],
+  ['~1 ms', 'per turn, offline, no API key'],
+]
+
+const STEPS = [
+  ['Read', 'Lines, quantities and prices as shares of list. Sloppy input is read as meant.'],
+  ['Belief', "A posterior over the buyer's limit, deadline and concession curve."],
+  ['Planner', 'The price with the best expected score: sell now, wait, or risk the walk.'],
+  ['Rules', 'Basket changes, falling bids, never ask less than the buyer has stated.'],
+  ['Counter', 'An acceptable bid is countered once, 30% of the way back.'],
+  ['Pod', 'Vetoes the counter when similar measured negotiations say it loses.'],
+  ['Shield', 'Every line checked against policy and stock before it leaves.'],
+  ['Words', 'Fixed templates with only true numbers. The ledger says who decided.'],
+]
+
+const LEDGER: [string, string, boolean][] = [
+  ['One-time counter, 30% of the way back', '+0.63 / +0.63 / +0.57 on three seeds', true],
+  ["Never ask below the buyer's stated price", '+0.10 (95% +0.05 to +0.17)', true],
+  ['Belief calibrated to LLM buyer habits', '−1.0 / −1.2', false],
+  ['Pod retrained on domain archetypes', '−0.10 domain, −0.11 held-out', false],
+]
+
+function Section({ id, eyebrow, title, lede, children }: { id: string; eyebrow: string; title: string; lede: string; children: ReactNode }) {
+  return (
+    <section id={id} className="mx-auto max-w-6xl px-5 pt-28 lg:px-8">
+      <p className="eyebrow">{eyebrow}</p>
+      <h2 className="mt-3 max-w-3xl text-[clamp(1.9rem,1.3rem+2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h2>
+      <p className="mt-4 mb-10 max-w-2xl text-muted">{lede}</p>
+      {children}
+    </section>
+  )
+}
+
+function Finding({ k, big, sub, children }: { k: string; big: string; sub: string; children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-line bg-white p-6">
+      <p className="eyebrow">{k}</p>
+      <div className="mt-4 text-4xl font-semibold tracking-tight tabular">{big}</div>
+      <div className="mt-1 text-sm text-muted">{sub}</div>
+      <p className="mt-5 text-sm leading-relaxed text-ink/80">{children}</p>
     </div>
   )
 }
@@ -350,7 +493,7 @@ function Bubble({ m, turn, list, buyerName }: { m: Message; turn?: Turn; list: P
   const detail = m.items?.length ? describe(m.items, list) : null
   return (
     <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${mine ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md border border-line bg-white'}`}>
+      <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${mine ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md border border-line bg-white'}`}>
         <div className={`mb-0.5 flex items-center gap-2 text-xs ${mine ? 'text-white/60' : 'text-muted'}`}>
           <span>{mine ? buyerName : 'Beluga'} {verb[m.type] ?? m.type}</span>
           {m.round ? <span>· round {m.round}</span> : null}
@@ -430,7 +573,7 @@ function Why({ turn, messages, list, audience, explainNow }: {
 
 function Card({ title, aside, className = '', children }: { title: string; aside?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section className={`rounded-xl border border-line bg-white p-5 shadow-sm ${className}`}>
+    <section className={`rounded-2xl border border-line bg-white p-5 ${className}`}>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
         {aside}
@@ -456,16 +599,6 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 
 function RoundPill({ round }: { round: number }) {
   return <span className="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-medium text-muted tabular">Round {round} / {ROUNDS}</span>
-}
-
-function Logo() {
-  return (
-    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden>
-      <rect width="34" height="34" rx="9" fill="var(--color-ink)" />
-      <path d="M8 19c2-5 7-8 12-7 3 .6 5 2.6 6 5-1.6-.6-3-.5-4.2.3C20 19 17.6 21 14 21c-2.4 0-4.4-.7-6-2z" fill="white" />
-      <circle cx="21.5" cy="15.5" r="1" fill="var(--color-ink)" />
-    </svg>
-  )
 }
 
 const GROUP_NAMES: Record<string, string> = { kit: 'Reference buyers', crowd: 'Scripted styles', domain: 'Domain archetypes (LLM-like)' }

@@ -1,23 +1,30 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #f6f7f9;
-  --color-ink: #141a21;
-  --color-muted: #657182;
-  --color-line: #e4e8ed;
-  --color-accent: #1f5fa8;
-  --color-accent-soft: #e7f0fa;
+  --color-canvas: #f7f7f4;
+  --color-ink: #0d1117;
+  --color-muted: #6a7078;
+  --color-line: #e6e4de;
+  --color-accent: #2f6aa8;
+  --color-accent-soft: #e9f0f7;
+  --color-ice: #7ea6cf;
   --color-bid: #c47a12;
   --color-good: #1d8a5b;
   --color-bad: #c0392b;
-  --font-sans: ui-sans-serif, -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: var(--font-geist), ui-sans-serif, -apple-system, Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
 }
 
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 .tabular { font-variant-numeric: tabular-nums; }
 
+@keyframes rise { from { opacity: 0; transform: translateY(0.4em); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.7s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0ms); }
+@media (prefers-reduced-motion: reduce) { .rise { animation: none; } html { scroll-behavior: auto; } }
+
 @layer components {
-  .input { @apply h-9 rounded-md border border-line bg-white px-3 text-sm text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-canvas disabled:text-muted; }
-  .btn { @apply h-9 rounded-md border border-line bg-white px-4 text-sm font-medium text-ink shadow-sm transition hover:bg-canvas disabled:opacity-50; }
-  .btn-primary { @apply h-9 rounded-md bg-ink px-4 text-sm font-medium text-white shadow-sm transition hover:bg-ink/85 disabled:opacity-50; }
+  .input { @apply h-10 rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none transition focus:border-ink/40 focus:ring-4 focus:ring-ink/5 disabled:bg-canvas disabled:text-muted; }
+  .btn { @apply h-10 rounded-full border border-line bg-white px-4 text-sm font-medium text-ink transition hover:border-ink/30 disabled:opacity-50; }
+  .btn-primary { @apply h-10 rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-ink/85 disabled:opacity-50; }
+  .eyebrow { @apply font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted; }
 }
