@@ -7,10 +7,10 @@ export type Done = { ended: string; deal?: Deal | null }
 
 export type Turn = {
   round: number
-  bid_share: number | null
-  offer_share: number | null
-  layer: string
-  why: string[]
+  bid_share?: number | null
+  offer_share?: number | null
+  layer?: string
+  why?: string[]
   belief?: Belief
 }
 
@@ -20,7 +20,7 @@ export type Watched = {
   buyer: string
   seed: number
   transcript: Message[]
-  turns: Turn[]
+  turns?: Turn[]  // only when the API runs with BELUGA_EXPLAIN=1
   ended: string
   deal: Deal | null
   score: number

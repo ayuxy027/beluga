@@ -57,7 +57,7 @@ export function WatchView({ buyers, list }: { buyers: string[]; list: Prices }) 
 
   const shown = run ? run.transcript.slice(0, step) : []
   const sellerShown = shown.filter(m => m.from === 'seller').length
-  const turns = run ? run.turns.slice(0, sellerShown) : []
+  const turns = run ? (run.turns ?? []).slice(0, sellerShown) : []
   const finished = !!run && step >= run.transcript.length
 
   return (
@@ -296,7 +296,7 @@ export function Transcript({ messages, turns, list, buyerName, empty }: { messag
 
 export function Bubble({ m, turn, list, buyerName }: { m: Message; turn?: Turn; list: Prices; buyerName: string }) {
   const mine = m.from === 'buyer'
-  const layer = turn ? LAYERS[turn.layer] ?? LAYERS.planner : null
+  const layer = turn ? LAYERS[turn.layer ?? 'planner'] ?? LAYERS.planner : null
   const price = m.items?.length ? rupees(total(m.items)) : null
   const you = buyerName === 'You'
   const verb: Record<string, string> = you && mine
@@ -355,7 +355,7 @@ export function Why({ turn, messages, list, audience, explainNow }: {
       .catch(() => setSaid(s => ({ ...s, [key]: { text: null, source: null, seconds: 0 } })))
   }, [key, explainNow]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!turn) return null
-  const layer = LAYERS[turn.layer] ?? LAYERS.planner
+  const layer = LAYERS[turn.layer ?? 'planner'] ?? LAYERS.planner
   const b = turn.belief
   const words = said[key]
   return (
@@ -370,7 +370,7 @@ export function Why({ turn, messages, list, audience, explainNow }: {
         </div>
       )}
       <ul className="space-y-1.5 text-sm">
-        {turn.why.map((w, k) => <li key={k} className="text-ink/85">{plain(w)}</li>)}
+        {turn.why ? turn.why.map((w, k) => <li key={k} className="text-ink/85">{plain(w)}</li>) : <li className="text-muted">Beluga&apos;s reasoning is hidden. Start the API with <code className="font-mono text-xs">BELUGA_EXPLAIN=1 python3 api.py</code> to show it in this demo.</li>}
       </ul>
       {b && (
         <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-4">
@@ -445,7 +445,7 @@ function facts(turn: Turn, buyer: Message | undefined, seller: Message, list: Pr
     round: turn.round,
     buyer_bid: buyer ? priced(buyer.items) : 'no priced bid yet',
     beluga_did: did[seller.type] ?? seller.type,
-    why: turn.why.map(w => plain(w).replace(/\bPod\b/g, 'Beluga').replace(/lost ([\d.]+) points on average/g, 'usually ended worse')
+    why: (turn.why ?? []).map(w => plain(w).replace(/\bPod\b/g, 'Beluga').replace(/lost ([\d.]+) points on average/g, 'usually ended worse')
       .replace(/countering lost ([\d.]+) points/g, 'countering usually ended worse')),
     ...(b ? { beluga_estimate_of_buyer_limit: `${pct(b.mean)} of list (${pct(b.low)} to ${pct(b.high)})` } : {}),
   }

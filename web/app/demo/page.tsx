@@ -249,8 +249,8 @@ function Drawer({ run, list, close }: { run: Run; list: Record<string, number>; 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
           {!w ? <p className="text-sm text-muted">Loading…</p> : (
             <>
-              <div className="flex flex-col rounded-2xl border border-line bg-white p-4"><Transcript messages={w.transcript} turns={w.turns} list={list} buyerName="Buyer" empty="" /></div>
-              <Why turn={w.turns.at(-1)} messages={w.transcript} list={list} audience="spectator" explainNow={false} />
+              <div className="flex flex-col rounded-2xl border border-line bg-white p-4"><Transcript messages={w.transcript} turns={w.turns ?? []} list={list} buyerName="Buyer" empty="" /></div>
+              <Why turn={w.turns?.at(-1)} messages={w.transcript} list={list} audience="spectator" explainNow={false} />
             </>
           )}
         </div>

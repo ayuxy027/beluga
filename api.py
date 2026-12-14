@@ -18,9 +18,12 @@ accept closes on the seller's last offer, a seller accept closes on the buyer's 
 and stock are checked on every line.
 """
 import hashlib
+import os
 import json
 import random
 import sqlite3
+import time
+from collections import defaultdict, deque
 from concurrent.futures import ProcessPoolExecutor
 import sys
 import threading
@@ -44,8 +47,8 @@ WATCHABLE = [n for n in judge.families() if n.startswith(("kit.", "crowd.", "dom
 
 
 def catalog():
-    return [{"sku": s, "name": r["name"], "category": r["category"], "price": r["price"], "stock": r["stock"]}
-            for s, r in sorted(STORE.items()) if r["stock"] > 0 and SHOP.floors[s] <= r["price"]]
+    return [{"sku": s, "name": r["name"], "category": r["category"], "price": r["price"], "stock": LIVE_STOCK[s]}
+            for s, r in sorted(STORE.items()) if LIVE_STOCK[s] > 0 and SHOP.floors[s] <= r["price"]]
 
 
 def total(items):
@@ -91,12 +94,21 @@ def outcome(deal, basket):
 
 
 class Session:
-    def __init__(self):
-        self.seller, self.round, self.offer, self.bid, self.done = beluga.Seller(STORE, POLICY), 0, None, None, None
+    def __init__(self, sid=""):
+        store = {s: dict(r, stock=LIVE_STOCK[s]) for s, r in STORE.items()}  # what is actually left to sell
+        self.seller, self.round, self.offer, self.bid, self.done = beluga.Seller(store, POLICY), 0, None, None, None
+        self.sid, self.lock, self.seen = sid, threading.Lock(), time.time()
         self.seller.start(str(uuid.uuid4()))
 
     def message(self, msg, explain=False):
-        out = self._message(msg)
+        with self.lock:  # one message at a time per session
+            self.seen = time.time()
+            out = self._message(msg)
+            if out.get("done") and out["done"].get("deal") and not getattr(self, "booked", False):
+                deal = self.offer if out["done"]["ended"] == "deal" and msg.get("type") == "accept" else self.bid
+                if not reserve(self.sid, deal):
+                    self.done = out["done"] = {"ended": "out_of_stock"}
+                self.booked = True
         if explain:
             return out
         done = out.get("done")
@@ -172,7 +184,31 @@ DB = ROOT / ".cache" / "bench.db"
 DB.parent.mkdir(exist_ok=True)
 with sqlite3.connect(DB) as db:
     db.execute("create table if not exists runs (version text, buyer text, seed int, body text, primary key (version, buyer, seed))")
+    db.execute("create table if not exists deals (at real, session text, items text, total int)")
+# Live sessions sell from their own stock, reserved atomically when a deal closes (benches use the untouched store).
+LIVE_STOCK = {s: r["stock"] for s, r in STORE.items()}
+STOCK_LOCK = threading.Lock()
+
+
+def reserve(session_id, items):
+    """Take the deal's units out of live stock and record the deal; False if the stock is gone."""
+    with STOCK_LOCK:
+        need = defaultdict(int)
+        for i in items:
+            need[i["sku"]] += i["qty"]
+        if any(LIVE_STOCK.get(s, 0) < q for s, q in need.items()):
+            return False
+        for s, q in need.items():
+            LIVE_STOCK[s] -= q
+    with sqlite3.connect(DB) as db:
+        db.execute("insert into deals values (?, ?, ?, ?)", (time.time(), session_id, json.dumps(items), total(items)))
+    return True
 POOL = None
+# The seller's reasoning (its floor, its estimate of the buyer) is only for our own demo: off unless BELUGA_EXPLAIN=1.
+EXPLAIN = os.environ.get("BELUGA_EXPLAIN") == "1"
+ORIGINS = set(os.environ.get("BELUGA_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(","))
+MAX_SESSIONS, PER_CALLER, IDLE = 1000, 20, 30 * 60
+CALLS, BENCH = defaultdict(deque), threading.Lock()
 
 
 def cached(pairs):
@@ -226,22 +262,43 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        origin = self.headers.get("Origin")
+        if origin in ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.end_headers()
         self.wfile.write(data)
 
     def do_OPTIONS(self):
         self.send_response(204)
-        for k, v in (("Access-Control-Allow-Origin", "*"), ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
-                     ("Access-Control-Allow-Headers", "Content-Type")):
-            self.send_header(k, v)
+        if self.headers.get("Origin") in ORIGINS:
+            for k, v in (("Access-Control-Allow-Origin", self.headers["Origin"]), ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
+                         ("Access-Control-Allow-Headers", "Content-Type")):
+                self.send_header(k, v)
         self.end_headers()
 
     def _body(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > 1_000_000:
-            raise ValueError("body too large")
-        return json.loads(self.rfile.read(n) or b"{}")
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise ValueError("bad Content-Length") from None
+        if n < 0 or n > 100_000:
+            raise ValueError("body must be 0 to 100 kB")
+        body = json.loads(self.rfile.read(n) or b"{}")
+        if not isinstance(body, dict):
+            raise ValueError("body must be a JSON object")
+        return body
+
+    def _limited(self, kind, per_minute):
+        """A simple per-caller rate limit."""
+        now, key = time.time(), (kind, self.client_address[0])
+        with LOCK:
+            q = CALLS[key]
+            while q and now - q[0] > 60:
+                q.popleft()
+            if len(q) >= per_minute:
+                return True
+            q.append(now)
+        return False
 
     def do_GET(self):
         if self.path == "/api/catalog":
@@ -257,10 +314,21 @@ class Handler(BaseHTTPRequestHandler):
             body = self._body()
             if self.path == "/api/session":
                 with LOCK:
-                    if len(SESSIONS) > 1000:
-                        SESSIONS.pop(next(iter(SESSIONS)))
+                    now = time.time()
+                    for k in [k for k, v in SESSIONS.items() if now - v.seen > IDLE]:
+                        SESSIONS.pop(k)  # idle for half an hour
+                    caller = self.client_address[0]
+                    mine = [k for k, v in SESSIONS.items() if v.owner == caller]
+                    if len(mine) >= PER_CALLER:  # one caller can only crowd out its own sessions
+                        SESSIONS.pop(min(mine, key=lambda k: SESSIONS[k].seen))
+                    if len(SESSIONS) >= MAX_SESSIONS:
+                        done = [k for k, v in SESSIONS.items() if v.done]
+                        if not done:
+                            return self._send(429, {"error": "busy: every session is live, try again soon"})
+                        SESSIONS.pop(min(done, key=lambda k: SESSIONS[k].seen))  # never evict a live game
                     sid = uuid.uuid4().hex
-                    SESSIONS[sid] = Session()
+                    SESSIONS[sid] = Session(sid)
+                    SESSIONS[sid].owner = caller
                 return self._send(200, {"id": sid})
             path, _, query = self.path.partition("?")
             parts = path.strip("/").split("/")
@@ -270,7 +338,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "no such session"})
                 if not isinstance(body, dict):
                     raise ValueError("message must be an object")
-                return self._send(200, session.message(body, explain="explain=1" in query))
+                return self._send(200, session.message(body, explain=EXPLAIN and "explain=1" in query))
+            if self.path in ("/api/explain", "/api/read") and self._limited("reader", 30):
+                return self._send(429, {"error": "too many reader calls; try again in a minute"})
             if self.path == "/api/explain":
                 facts = body.get("facts") if isinstance(body, dict) else None
                 if not isinstance(facts, dict) or len(json.dumps(facts)) > 4000:
@@ -284,12 +354,23 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("text is empty")
                 return self._send(200, reader.read_bid(text, catalog(), table))
             if self.path == "/api/bench":
-                return self._send(200, bench([str(b) for b in body.get("buyers", [])], int(body.get("seeds", 5))))
+                if self._limited("bench", 30) or not BENCH.acquire(blocking=False):
+                    return self._send(429, {"error": "a bench is already running; try again shortly"})
+                try:
+                    return self._send(200, bench([str(b) for b in body.get("buyers", [])], int(body.get("seeds", 5))))
+                finally:
+                    BENCH.release()
             if self.path == "/api/watch":
-                return self._send(200, watch(str(body.get("buyer")), int(body.get("seed", 1))))
+                seed = int(body.get("seed", 1))
+                if not 1 <= seed <= 1_000_000:
+                    raise ValueError("seed must be 1 to 1,000,000")
+                run = watch(str(body.get("buyer")), seed)
+                return self._send(200, run if EXPLAIN else {k: v for k, v in run.items() if k != "turns"})
             self._send(404, {"error": "not found"})
-        except (ValueError, TypeError) as e:
-            self._send(400, {"error": str(e)})
+        except (ValueError, TypeError, RecursionError, OverflowError) as e:
+            self._send(400, {"error": str(e)[:200] or type(e).__name__})
+        except Exception as e:  # never drop the connection without an answer
+            self._send(500, {"error": type(e).__name__})
 
     def log_message(self, *args):
         pass
