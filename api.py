@@ -207,4 +207,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
     print(f"Beluga API on http://127.0.0.1:{port}", flush=True)
+    ThreadingHTTPServer.request_queue_size, ThreadingHTTPServer.daemon_threads = 256, True  # default backlog of 5 drops bursts
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

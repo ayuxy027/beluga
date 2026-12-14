@@ -122,6 +122,7 @@ hypothesis, discounted by the leave hazard). This is **expected-utility maximisa
 | Falling-bid match | `seller._match` | If bids fall, offer at the buyer's best earlier bid; if a bid carries junk lines, offer at its clean total when that is worth it |
 | Basket trim | `seller._decide` | From turn 5, consider selling a subset of the basket, with a risk weight |
 | Persona play | `persona.py`, `seller._recognise` | Recognise the kit's reference buyers from their message templates, check every bid against their curve, and play them exactly; the first mismatch hands back to the planner |
+| Stated-price floor | `seller._decide` | Never ask less than the best price the buyer has stated for exactly this basket (capped at list); a bid worth less than that is not accepted while we can still ask for more. A price inside a different bundle is no commitment |
 | Cooperative guard | `seller._guard` | Until a second message confirms a cooperative buyer, keep the price above the highest limit it could have; Pod cannot override this |
 
 ### 3.5 The counter (`seller._counter`, move 11)
@@ -262,7 +263,12 @@ LLM buyers decide.
   are not plausible LLM behaviour. Within plausible behaviour, one pattern costs the counter points: a buyer that opens
   near its limit and leaves at round 3. In 174 counters to real LLM buyers, none walked; `SELLER_COUNTER_FROM=4`
   removes the risk.
-- **Protocol fuzzing** (`learn/fuzz.py`): 21 malformed or sloppy message cases, all handled.
+- **Protocol fuzzing** (`learn/fuzz.py`): 23 malformed or sloppy message cases, all handled.
+- **Invariant hunt** (`learn/hunt.py`): 70,000 random hostile negotiations (malformed messages, prices above list or
+  below the floor, NaN, junk lines, basket changes, injection text). 0 crashes, 0 violations, 0 offers below an
+  acceptable bid, 0 rising prices, 0 unrequested items, 0 turn-1 walk-aways, 0 slow replies, 0 unstable replays.
+  One known limitation remains: after a basket narrows and re-expands, the single price level can sit a few percent
+  below a price the buyer stated for the re-expanded basket.
 - **Kit reference run:** 59.1 (the kit's example seller: 48.5), 0 violations, 0 deadlocks.
 
 ---
@@ -275,6 +281,7 @@ LLM buyers decide.
 - **Failure handling:** a missing case library or settings file turns Pod off and the core plays alone.
 - **Decision ledger:** for every move, the layer that decided (planner, rule, persona, Pod) and why.
 - **Switches:** `SELLER_COUNTER=0` (no counter), `SELLER_VETO=0` (no veto), `SELLER_COUNTER_FROM=<turn>`,
+  `SELLER_STATED_FLOOR=0` (no stated-price floor),
   `SIGNALS_URL` / `SIGNALS_MODEL` / `SIGNALS_KEY` (optional text signals).
 
 ---
@@ -303,6 +310,7 @@ LLM buyers decide.
 | `learn/domainbench.py` | Per-buyer benchmark against the best possible score, for paired comparisons |
 | `learn/redteam.py`, `learn/evolve.py`, `learn/evolve_report.py` | Red team: random search, then evolutionary search on Modal |
 | `learn/fuzz.py` | Protocol fuzzing |
+| `learn/hunt.py` | Invariant hunt: thousands of random hostile negotiations checked against eight invariants |
 | `learn/cloud.py` | Runs any repo command in a Modal CPU container and copies chosen files back |
 | `forge/` | Scripted buyer families, including `domain.py` and `redteam.py`; `check.py` sanity check |
 | `problem/` | Measured failure modes of the core and the best move found for each |

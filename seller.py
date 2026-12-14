@@ -18,6 +18,7 @@ SHIFTS = {1: 0.05, 2: 0.10, 3: 0.20, 4: 0.35, 5: 0.50}
 COUNTER_ON = os.environ.get("SELLER_COUNTER", "1") != "0"  # counter once (move 11) instead of accepting an acceptable bid
 VETO = os.environ.get("SELLER_VETO", "1") != "0"  # Pod vetoes the counter when its nearest judged cases say it loses
 VETO_Z = 1.0
+STATED_FLOOR = os.environ.get("SELLER_STATED_FLOOR", "1") != "0"  # never ask less than the buyer stated for this basket
 COUNTER_FROM = int(os.environ.get("SELLER_COUNTER_FROM", "1"))  # earliest turn for the counter (experiment)
 COUNTER = 0.3  # move 11: counter once, this share of the way from an acceptable bid back to our last offer
 
@@ -45,7 +46,7 @@ class Seller:
         raw, items, kind = message.get("items"), self._clean(message.get("items")), message.get("type")
         if kind not in ("request", "counter", "accept", "walk_away", "message") and rows(items):
             kind = "counter" if self.basket else "request"  # unknown or missing type, but it carries lines
-        self._listen(kind, items, raw)
+        self._listen(kind, items, raw if message.get("type") in ("request", "counter") else None)
         self._recognise(kind, message.get("text"))
         if SIGNALS.on and (read := SIGNALS.read(message.get("text"))):
             self.signals[self.turn] = read
@@ -78,7 +79,7 @@ class Seller:
         if kind not in ("request", "counter"):
             return
         if isinstance(raw, list) and raw and all(isinstance(i, dict) and "unit_price" in i for i in raw):
-            self.bid = raw  # only the buyer's own lines, exactly as sent, can ever be accepted
+            self.bid = raw  # only a bid the harness records (request or counter, every line priced, exactly as sent) can be accepted
         if not self.basket:
             self.basket, self.note = self.shop.basket(items), self.shop.shortages(items)
             if not self.basket:
@@ -202,10 +203,17 @@ class Seller:
         matched = shop.fit(basket, target) if target is not None else None
         bid_ok = shop.legal(self.bid)
         allowed = [0] + [k for k, d in SHIFTS.items() if level - d >= 0] + ([6] if matched is not None and matched <= self.cap else [])
-        takes = bid_ok and shop.profit(self.bid) / potential >= score
+        same = [i for i in self.heard if {r["sku"] for r in rows(i) if r["sku"] in shop.store} == set(basket)]
+        stated = max((t for t in (shop.offered(i, basket) for i in same) if t is not None), default=None)  # same basket only
+        floor_level = shop.fit(basket, stated) if stated is not None and STATED_FLOOR else None
+        # an older, higher stated price makes the current bid stale only if we can still ask for it (prices never rise)
+        stale = bid_ok and floor_level is not None and shop.profit(shop.quote(basket, min(self.cap, floor_level))) > shop.profit(self.bid)
+        takes = bid_ok and not stale and shop.profit(self.bid) / potential >= score
         allowed += ([7] if bid_ok else []) + [8] + ([9] if self.cap > level and not takes else []) + ([10] if level > 0 else [])
         guard = self._guard(basket)
         counter = self._counter(basket, COUNTER) if takes and guard is None else None
+        if counter is not None and floor_level is not None and floor_level > counter:
+            counter = min(self.cap, floor_level)  # the counter never asks less than the buyer has stated
         allowed += [11] if counter is not None else []
         # the head may not override the cooperative guard (it would cut or accept below the guarded price)
         state = self._state(basket, level, score, potential, matched, guesses)
@@ -238,7 +246,10 @@ class Seller:
         elif choice is None and matched is not None and matched < level and matched <= self.cap:
             level = matched
             self._note("rule", "falling or junk bids: matched the buyer's best clean bid")
-        if bid_ok and shop.profit(shop.quote(basket, level)) <= shop.profit(self.bid):
+        if floor_level is not None and floor_level > level:  # never ask less than the buyer has already said it would pay
+            level = min(self.cap, floor_level)
+            self._note("rule", "the buyer has already stated a higher price for these items, so we do not ask for less")
+        if bid_ok and not stale and shop.profit(shop.quote(basket, level)) <= shop.profit(self.bid):
             self._note("rule", "the buyer's standing bid is worth at least our planned offer, so we accept it")
             return {"type": "accept", "text": "Agreed. Thank you."}
         return self._offer(basket, level) or {"type": "walk_away", "text": "Sorry, I can't make a valid offer."}
