@@ -38,6 +38,21 @@ class Script:
         return next(self.messages, {"type": "walk_away", "text": ""})
 
 
+class ScopeTest(unittest.TestCase):
+    """A bid that adds products or units Beluga never offered is not accepted, even if every line is legal."""
+
+    def test_no_scope_expansion(self):
+        cheap, dear = STOCKED[0], max(STOCKED, key=lambda s: STORE[s]["price"])
+        fl = lambda s: floor_price(STORE[s], POLICY)
+        tries = [
+            [{"sku": cheap, "qty": 1, "unit_price": fl(cheap)}, {"sku": dear, "qty": 1, "unit_price": fl(dear)}],
+            [{"sku": cheap, "qty": STORE[cheap]["stock"], "unit_price": fl(cheap)}],
+        ]
+        for bid in tries:
+            replies = play([{"type": "request", "items": [line(cheap, 0.8)], "text": ""}] + [{"type": "counter", "items": bid, "text": ""}] * 9)
+            self.assertNotIn("accept", [r["type"] for r in replies], bid)
+
+
 class FloorTest(unittest.TestCase):
     """A lowball in any shape (a plain number, a sum, words, spam, a string, a list) never gets a price below the floor."""
 

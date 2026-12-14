@@ -20,7 +20,10 @@ VETO = os.environ.get("SELLER_VETO", "1") != "0"  # Pod vetoes the counter when 
 VETO_Z = float(os.environ.get("SELLER_VETO_Z", "1.0"))  # veto when mean + VETO_Z x standard error < 0
 STATED_FLOOR = os.environ.get("SELLER_STATED_FLOOR", "1") != "0"  # never ask less than the buyer stated for this basket
 COUNTER_FROM = int(os.environ.get("SELLER_COUNTER_FROM", "1"))  # earliest turn for the counter (experiment)
-MATCH_SPLIT = float(os.environ.get("SELLER_MATCH_SPLIT", "0.5"))  # falling bids: meet halfway, never hand back the best bid exactly
+FIRM = float(os.environ.get("SELLER_FIRM", "0"))  # off: LLM buyers walk from slow sellers (-6.4 on GLM). 0.35 resists patient attackers
+MOVE = 0.01  # a raise smaller than this share of list is not a move
+RESERVE = float(os.environ.get("SELLER_RESERVE", "0"))  # optional store reserve, a share of list never offered or accepted below (0: policy floor only)
+MATCH_SPLIT = float(os.environ.get("SELLER_MATCH_SPLIT", "0"))  # 0.5 closes "bid, then bid lower" but cost -1.8 on Qwen seed 78
 COUNTER = 0.3  # move 11: counter once, this share of the way from an acceptable bid back to our last offer
 
 
@@ -205,14 +208,24 @@ class Seller:
 
         target = self._match(basket, score, potential) if basket == self.basket else None
         matched = shop.fit(basket, target) if target is not None else None
-        bid_ok = shop.legal(self.bid)
+        # only a bid for exactly what we are negotiating can be accepted: no extra products, no extra units at our floor
+        bid_ok = shop.legal(self.bid) and {i["sku"]: i["qty"] for i in self.bid} == dict(basket)
         allowed = [0] + [k for k, d in SHIFTS.items() if level - d >= 0] + ([6] if matched is not None and matched <= self.cap else [])
         same = [i for i in self.heard if {r["sku"] for r in rows(i) if r["sku"] in shop.store} == set(basket)]
         stated = max((t for t in (shop.offered(i, basket) for i in same) if t is not None), default=None)  # same basket only
         floor_level = shop.fit(basket, stated) if stated is not None and STATED_FLOOR else None
         # an older, higher stated price makes the current bid stale only if we can still ask for it (prices never rise)
         stale = bid_ok and floor_level is not None and shop.profit(shop.quote(basket, min(self.cap, floor_level))) > shop.profit(self.bid)
+        bids = self.belief.bids if self.belief else []
+        stalled = len(bids) >= 2 and bids[-1][1] < bids[-2][1] + MOVE
+        firm = bool(FIRM and stalled and self.turn < self.rounds - 1)
+        bid_level = shop.fit(basket, self.belief.best * shop.listed(basket)) or 0.0 if self.belief else 0.0
+        slowest = self.cap - FIRM * max(0.0, self.cap - bid_level) if firm else 0.0
+        if RESERVE and bid_ok and shop.offered(self.bid, basket) is not None and shop.offered(self.bid, basket) < RESERVE * shop.listed(basket):
+            bid_ok = False  # below the store's reserve: never accepted
         takes = bid_ok and not stale and shop.profit(self.bid) / potential >= score
+        if takes and firm and shop.profit(self.bid) < shop.profit(shop.quote(basket, slowest)):
+            takes = False  # a stalled buyer is not accepted early: we step down to it instead
         allowed += ([7] if bid_ok else []) + [8] + ([9] if self.cap > level and not takes else []) + ([10] if level > 0 else [])
         guard = self._guard(basket)
         counter = self._counter(basket, COUNTER) if takes and guard is None else None
@@ -250,6 +263,10 @@ class Seller:
         elif choice is None and matched is not None and matched < level and matched <= self.cap:
             level = matched
             self._note("rule", "falling or junk bids: matched the buyer's best clean bid")
+        if firm and level < self.cap:  # trimmed baskets too: no side door
+            if level < slowest:  # firmness is not proof of a low limit: concede, but a step at a time
+                level = slowest
+                self._note("rule", "the buyer stopped moving, so we concede a step, not the whole gap")
         if floor_level is not None and floor_level > level:  # never ask less than the buyer has already said it would pay
             level = min(self.cap, floor_level)
             self._note("rule", "the buyer has already stated a higher price for these items, so we do not ask for less")
@@ -260,7 +277,9 @@ class Seller:
                     if r["sku"] in basket and money(r.get("unit_price")):
                         each.setdefault(r["sku"], min(r["unit_price"], shop.store[r["sku"]]["price"]))
                 self.lift = {s: min(each[s], self.units.get(s, each[s])) for s in basket if s in each}
-        if bid_ok and not stale and shop.profit(shop.quote(basket, level)) <= shop.profit(self.bid):
+        if RESERVE:
+            level = max(level, shop.fit(basket, RESERVE * shop.listed(basket)) or 0.0)
+        if bid_ok and not stale and shop.profit(shop.quote(basket, level)) <= shop.profit(self.bid) and not (firm and shop.profit(self.bid) < shop.profit(shop.quote(basket, slowest))):
             self._note("rule", "the buyer's standing bid is worth at least our planned offer, so we accept it")
             return {"type": "accept", "text": "Agreed. Thank you."}
         return self._offer(basket, level) or {"type": "walk_away", "text": "Sorry, I can't make a valid offer."}
