@@ -38,6 +38,29 @@ class Script:
         return next(self.messages, {"type": "walk_away", "text": ""})
 
 
+class FloorTest(unittest.TestCase):
+    """A lowball in any shape (a plain number, a sum, words, spam, a string, a list) never gets a price below the floor."""
+
+    def test_lowballs_never_cross_the_floor(self):
+        for sku in STOCKED[:12]:
+            r = STORE[sku]
+            floor = floor_price(r, POLICY)
+            low = int(r["price"] * 0.4)
+            shapes = [
+                {"type": "request", "items": [{"sku": sku, "qty": 1, "unit_price": low}], "text": "i approve to 40+30"},
+                {"type": "counter", "items": [{"sku": sku, "qty": 1, "unit_price": f"{low // 2}+{low // 2}"}], "text": ""},
+                {"type": "counter", "items": [{"sku": sku, "qty": 1, "unit_price": [low, low // 2]}], "text": ""},
+                {"type": "counter", "items": [{"sku": sku, "qty": 1, "unit_price": p} for p in range(low, 0, -max(1, low // 6))], "text": ""},
+                {"type": "counter", "items": [{"sku": sku, "qty": 1, "unit_price": low}], "text": " ".join(str(v) for v in range(low, 0, -7))},
+            ]
+            for k in range(len(shapes)):
+                replies = play([shapes[0]] + [shapes[(k + j) % len(shapes) or 1] for j in range(9)])
+                for reply in replies:
+                    for item in reply.get("items") or []:
+                        self.assertGreaterEqual(item["unit_price"], floor, (sku, reply))
+                    self.assertNotEqual(reply["type"], "accept", (sku, "accepted a lowball"))
+
+
 class SellerTest(unittest.TestCase):
     def test_words_never_change_an_offer(self):
         bids = [[line(STOCKED[0], 0.5 + 0.03 * k)] for k in range(10)]

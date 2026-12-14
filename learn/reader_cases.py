@@ -59,6 +59,11 @@ CASES = [
     ("chhe sau ka", 1, 600), ("chhe sau final hai bhai", 1, 600), ("aath sau", 1, 800), ("nau sau ninety nine", 1, 999),
     ("SIX HUNDRED!!!", 1, 600), ("sixhundred", 1, None), ("600rs", 1, 600), ("rs600", 1, 600), ("600/- only", 1, 600),
     ("₹600.", 1, 600), ("600,", 1, 600), ("(600)", 1, 600),
+    # round three: sums, halves, grands, spoken ranges, other scripts
+    ("40+30", 1, 70), ("400+200", 1, 600), ("400 + 200", 1, 600), ("300+200+100", 1, 600), ("half of 1200", 1, 600),
+    ("aadha 1200", 1, 600), ("a grand for both", 2, 500), ("1 grand", 1, 1000), ("five to six hundred", 1, "ask"),
+    ("5 to 6 hundred", 1, "ask"), ("paanch se chhe sau", 1, "ask"), ("five or six hundred", 1, "ask"), ("৬০০", 1, 600),
+    ("௬௦௦", 1, 600), ("౬౦౦", 1, 600), ("600 = final", 1, 600),
     # lowballs are still bids
     ("50", 1, 50), ("₹1", 1, None), ("100", 1, 100),
 ]

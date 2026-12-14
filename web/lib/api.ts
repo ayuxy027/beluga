@@ -55,7 +55,7 @@ export const api = {
   catalog: () => call<Product[]>('/api/catalog'),
   buyers: () => call<string[]>('/api/buyers'),
   start: () => call<{ id: string }>('/api/session', {}),
-  send: (id: string, msg: { type: string; items?: Line[]; text?: string }) => call<Reply | { done: Done }>(`/api/session/${id}/message`, msg),
+  send: (id: string, msg: { type: string; items?: Line[]; text?: string }) => call<Reply | { done: Done }>(`/api/session/${id}/message?explain=1`, msg),
   watch: (buyer: string, seed: number) => call<Watched>('/api/watch', { buyer, seed }),
   bench: (buyers: string[], seeds: number) => call<{ runs: import('../app/paths').Run[]; cached: number; played: number }>('/api/bench', { buyers, seeds }),
   read: (text: string, on_table: Record<string, number>) => call<ReadResult>('/api/read', { text, on_table }),

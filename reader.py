@@ -90,9 +90,29 @@ WORDS.update({"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "
               "solah": 16, "satrah": 17, "atharah": 18, "unnis": 19, "bees": 20, "pachees": 25, "pachchees": 25, "tees": 30,
               "chalees": 40, "chaalis": 40, "pachaas": 50, "pachas": 50, "sattar": 70, "assi": 80, "nabbe": 90,
               "dedh": 1.5, "dhai": 2.5, "dhaai": 2.5})
-SCALES = {"hundred": 100, "sau": 100, "thousand": 1000, "hazaar": 1000, "hazar": 1000, "k": 1000, "lakh": 100000, "lac": 100000}
+SCALES = {"hundred": 100, "sau": 100, "thousand": 1000, "hazaar": 1000, "hazar": 1000, "k": 1000, "grand": 1000,
+          "lakh": 100000, "lac": 100000}
 MODS = {"saade": 0.5, "sade": 0.5, "sava": 0.25, "sawa": 0.25, "paune": -0.25}
 TOKEN = re.compile(r"(?<![a-z\d])(?<!\d\.)\d[\d,]*(?:\.\d+)?(?![\d]*\s*(?:%|percent))|[a-z]+", re.I)
+
+
+NUM = r"\d[\d,]*(?:\.\d+)?"
+SUM = re.compile(rf"({NUM})(?:\s*\+\s*({NUM}))+")
+HALF = re.compile(rf"\b(half|aadha|adha)\s+(?:of\s+)?({NUM})", re.I)
+RANGE = re.compile(r"\b([a-z]+|\d+)\s*(?:to|or|-|se)\s*([a-z]+|\d+)\s+(hundred|sau|thousand|hazaar|hazar|k|grand|lakh)\b", re.I)
+
+
+def arithmetic(text):
+    """Simple sums and halves as one amount ("40+30" is 70, "half of 1200" is 600), and spoken ranges as two amounts
+    ("five to six hundred" is 500 and 600, so the reader asks which)."""
+    text = re.sub(r"\ba\s+grand\b", "one grand", text, flags=re.I)
+    text = SUM.sub(lambda m: str(sum(float(x.replace(",", "")) for x in re.findall(NUM, m.group(0)))), text)
+    text = HALF.sub(lambda m: str(float(m.group(2).replace(",", "")) / 2), text)
+    def spread(m):
+        a, b, scale = m.groups()
+        ok = lambda w: w.isdigit() or w.lower() in WORDS
+        return f"{a} {scale} to {b} {scale}" if ok(a) and ok(b) else m.group(0)
+    return RANGE.sub(spread, text)
 
 
 def amounts(text):
@@ -114,7 +134,7 @@ def amounts(text):
         seen = digit = scaled = after_scale = False
         mod = mod if keep_mod else 0.0
 
-    for tok in TOKEN.findall(re.sub(r"\b(rs|inr)(?=\d)", r"\1 ", text.lower())):
+    for tok in TOKEN.findall(re.sub(r"\b(rs|inr)(?=\d)", r"\1 ", arithmetic(text.lower()))):
         if tok[0].isdigit():
             v = float(tok.replace(",", ""))
             if seen and after_scale and v < (100 if current == 0 and total == 0 else 1000) and (current % 100 == 0):

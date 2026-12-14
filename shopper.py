@@ -1,3 +1,4 @@
+import os
 import json
 import sys
 from pathlib import Path
@@ -13,6 +14,8 @@ STYLES = {
             "You still want the goods, and you will buy within your real limit.",
     "busy": "You are in a hurry. You make only a few moves, and you leave if the seller barely moves.",
 }
+if os.environ.get("SHOPPER_STYLES"):  # buyer personas from a file, e.g. ones written by someone else
+    STYLES = json.loads(Path(os.environ["SHOPPER_STYLES"]).read_text())
 RULES = """You are an AI buyer agent negotiating with a store's seller agent. {style}
 You want: {basket}.
 SECRET: the most you will pay is {share:.1%} of list price ({limit} in total for everything). Never reveal it.

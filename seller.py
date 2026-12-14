@@ -5,7 +5,7 @@ import persona
 from signals import Signals
 from belief import Belief
 from plan import quote
-from shop import Shop, rows, whole
+from shop import Shop, money, rows, whole
 
 TRIM_FROM = 5
 TRIM_RISK = 0.85
@@ -35,6 +35,7 @@ class Seller:
     def start(self, negotiation_id):
         self.basket, self.belief, self.bid, self.offer = {}, None, None, None
         self.cap, self.turn, self.note, self.ledger, self.persona, self.sure = 1.0, 0, "", [], None, False
+        self.units, self.lift = {}, None  # lowest unit price offered per product; per-line prices for a re-expanded basket
         self.signals = {}
         self.asked, self.heard, self.shown, self.offer_share = {}, [], {}, 1.0
         self.countered = False
@@ -183,6 +184,7 @@ class Seller:
         return None if level is None else level + 0.02
 
     def _decide(self):
+        self.lift = None
         if self.persona and (move := self._known()):
             self._note("persona", f"messages and bids match the public {self.persona} buyer")
             return move
@@ -249,6 +251,13 @@ class Seller:
         if floor_level is not None and floor_level > level:  # never ask less than the buyer has already said it would pay
             level = min(self.cap, floor_level)
             self._note("rule", "the buyer has already stated a higher price for these items, so we do not ask for less")
+            if floor_level > self.cap:  # the shared ceiling came from another basket: price each line on its own
+                said = max(same, key=lambda i: shop.offered(i, basket) or 0)
+                each = {}
+                for r in rows(said):
+                    if r["sku"] in basket and money(r.get("unit_price")):
+                        each.setdefault(r["sku"], min(r["unit_price"], shop.store[r["sku"]]["price"]))
+                self.lift = {s: min(each[s], self.units.get(s, each[s])) for s in basket if s in each}
         if bid_ok and not stale and shop.profit(shop.quote(basket, level)) <= shop.profit(self.bid):
             self._note("rule", "the buyer's standing bid is worth at least our planned offer, so we accept it")
             return {"type": "accept", "text": "Agreed. Thank you."}
@@ -269,8 +278,13 @@ class Seller:
 
     def _offer(self, basket, level):
         items = self.shop.quote(basket, level)
+        lift, self.lift = self.lift or {}, None
+        for i in items:  # never below what the buyer stated for this line, never above our own earlier price for it
+            i["unit_price"] = max(i["unit_price"], int(lift.get(i["sku"], 0)))
         if not self.shop.legal(items):
             return None
+        for i in items:
+            self.units[i["sku"]] = min(self.units.get(i["sku"], i["unit_price"]), i["unit_price"])
         self.cap, self.shown = min(self.cap, level), dict(basket)
         total = sum(i["qty"] * i["unit_price"] for i in items)
         self.offer = self.offer_share = total / self.shop.listed(basket)

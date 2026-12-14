@@ -5,7 +5,8 @@
 GET  /api/catalog                      sellable products (sku, name, category, price, stock)
 GET  /api/buyers                       scripted buyers that can be watched
 POST /api/session                      start a live negotiation; returns {"id"}
-POST /api/session/<id>/message         a buyer message {"type", "items", "text"}; returns Beluga's reply and its reasoning
+POST /api/session/<id>/message         a buyer message {"type", "items", "text"}; returns Beluga's reply. Add ?explain=1
+                                       for its reasoning (the demo's own view; never give a real buyer the seller's floor)
 POST /api/watch                        {"buyer", "seed"}: a whole negotiation with a scripted buyer, turn by turn
 POST /api/bench                        {"buyers": [...], "seeds": n}: many negotiations in parallel, as price paths and scores
 GET  /api/reader                       the reader's models and spend
@@ -94,7 +95,17 @@ class Session:
         self.seller, self.round, self.offer, self.bid, self.done = beluga.Seller(STORE, POLICY), 0, None, None, None
         self.seller.start(str(uuid.uuid4()))
 
-    def message(self, msg):
+    def message(self, msg, explain=False):
+        out = self._message(msg)
+        if explain:
+            return out
+        done = out.get("done")
+        if done and done.get("deal"):
+            done = {"ended": done["ended"], "deal": {"total": done["deal"]["total"]}}  # the margin is the store's business
+        return {k: v for k, v in {"round": out.get("round"), "max_rounds": out.get("max_rounds"), "reply": out.get("reply"), "done": done}.items()
+                if v is not None or k == "done"}
+
+    def _message(self, msg):
         if self.done:
             return {"done": self.done}
         kind = msg.get("type")
@@ -251,14 +262,15 @@ class Handler(BaseHTTPRequestHandler):
                     sid = uuid.uuid4().hex
                     SESSIONS[sid] = Session()
                 return self._send(200, {"id": sid})
-            parts = self.path.strip("/").split("/")
+            path, _, query = self.path.partition("?")
+            parts = path.strip("/").split("/")
             if len(parts) == 4 and parts[:2] == ["api", "session"] and parts[3] == "message":
                 session = SESSIONS.get(parts[2])
                 if session is None:
                     return self._send(404, {"error": "no such session"})
                 if not isinstance(body, dict):
                     raise ValueError("message must be an object")
-                return self._send(200, session.message(body))
+                return self._send(200, session.message(body, explain="explain=1" in query))
             if self.path == "/api/explain":
                 facts = body.get("facts") if isinstance(body, dict) else None
                 if not isinstance(facts, dict) or len(json.dumps(facts)) > 4000:
