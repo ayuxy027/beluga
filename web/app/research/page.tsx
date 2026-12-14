@@ -114,7 +114,7 @@ export default function Research() {
             <Figure title="Share of GLM busy buyers who left after Beluga's reply" note="Stalled replies: 9 cases. Real price cuts: 86 cases.">
               {seen => <Bars seen={seen} max={100} unit="%" rows={[['After a stalled reply', 78, 'blue'], ['After a real cut', 10, 'ice']]} />}
             </Figure>
-            <Takeaway>Every remaining point was price: 68 of 82 GLM deals closed with the seller accepting a bid at 95–98% of the buyer&apos;s limit. Holding out was never on the menu.</Takeaway>
+            <Takeaway>Every remaining point was price: 68 of 82 GLM deals closed with the seller accepting a bid at 95–98% of the buyer&apos;s limit. Holding out was not among the planner's moves until the judge measured it.</Takeaway>
           </Section>
 
           <Section id="counter" kicker="The missing move" title="174 counters to LLM buyers; none walked away.">
@@ -210,7 +210,7 @@ export default function Research() {
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               {[['The invariant hunt', '320,000 negotiations', 'Every buyer is a random ten-turn script drawn from a seed: malformed messages, prices above list or below the floor, NaN, junk lines, baskets that change shape, falling bids and injected instructions.'],
-                ['The funny tests', '30,000 negotiations', 'Ten turns of the strangest input we could think of: emoji-only turns, “I want this” with no items, Devanagari and full-width digits, ₹4,000/-, items sent as an object, invisible characters, copied JSON.']].map(([t, n, d]) => (
+                ['Adversarial-input tests', '30,000 negotiations', 'Ten turns of malformed and adversarial input: emoji-only turns, “I want this” with no items, Devanagari and full-width digits, ₹4,000/-, items sent as an object, invisible characters, copied JSON.']].map(([t, n, d]) => (
                 <div key={t} className="rounded-2xl border border-line bg-white p-5">
                   <div className="flex items-baseline justify-between gap-3"><p className="font-semibold">{t}</p><span className="text-sm font-medium text-primary tabular">{n}</span></div>
                   <p className="mt-2 text-sm leading-relaxed text-muted">{d}</p>
@@ -464,12 +464,13 @@ function Loop() {
 
 function Journey() {
   const phases: [string, string, string][] = [
-    ['Nov 29', 'A planner that cannot be talked down', 'Belief over the buyer’s limit, an expected-score planner and a shield on every line. 53.6 on the kit, against 48.5 for its example seller.'],
-    ['Dec 8', 'A judge, a case memory, persona play', 'Counterfactual judging, the first learned head, and recognising the kit’s scripted buyers. 59.1 on the kit.'],
-    ['Dec 11', 'The counter, found overnight', 'Seven designs against LLM buyers on Modal and OpenRouter; only the counter cleared zero. +0.63 on two seeds.'],
-    ['Dec 11', 'Red team at scale', '100,000 evolved attackers, then 40,000 inside plausible LLM behaviour. One pattern found, measured and switchable.'],
-    ['Dec 14', 'Hunting', '270,000 hostile negotiations. Four bugs found and fixed; the stated-price floor adds +0.10.'],
-    ['Dec 15', 'Funny tests and the product', '30,000 negotiations of emoji and nonsense, the HTTP API, the live demo and this report.'],
+    ['Nov 29', 'Belief, planner and shield', 'Belief over the buyer’s limit, an expected-score planner and a shield on every line. 53.6 on the kit, against 48.5 for its example seller.'],
+    ['Dec 8', 'Counterfactual judge and the first learned head', 'Counterfactual judging, the first learned head, and recognising the kit’s scripted buyers. 59.1 on the kit.'],
+    ['Dec 11', 'The counter, found by the judge, confirmed by the referee', 'Seven designs judged on Modal and refereed against GLM and Qwen; only the counter cleared zero. +0.63 on two seeds.'],
+    ['Dec 11', 'Evolutionary red team on Modal', '100,000 evolved attackers, then 40,000 inside plausible LLM behaviour. One pattern found, measured and switchable.'],
+    ['Dec 14', 'Invariant hunt', '270,000 hostile negotiations. Four bugs found and fixed; the stated-price floor adds +0.10 on the referee.'],
+    ['Dec 15', 'Adversarial inputs and the HTTP API', '30,000 ten-turn negotiations of malformed and adversarial input; the HTTP API and the live demo.'],
+    ['Dec 15', 'Live red teams and other models', 'Three attackers, one reading the seller’s reasoning: scope check and API hardening shipped, referee unchanged. Outside personas and Claude buyers: every feasible deal closed.'],
   ]
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_300px]">

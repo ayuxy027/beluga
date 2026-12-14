@@ -45,7 +45,7 @@ export default function Page() {
         </dl>
       </section>
 
-      <Section id="film" title="Thirty seconds of Beluga." lede="Every kind of buyer. One seller that doesn't fold.">
+      <Section id="film" title="Thirty seconds of Beluga." lede="Every number in it comes from a measured run.">
         <video className="pointer-events-none w-full rounded-3xl" src="/film/beluga.mp4" poster="/film/beluga-poster.jpg" autoPlay muted loop playsInline preload="auto" aria-label="Beluga in thirty seconds" />
       </Section>
 
@@ -91,12 +91,18 @@ export default function Page() {
         </div>
       </Section>
 
-      <Section id="research" title="Every claim is measured." lede="Changes ship only if they win against LLM buyers.">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[['32,482', 'judged decision turns teach Pod'], ['100,000', 'evolved attackers bred to beat it'], ['350,000', 'hostile negotiations, 0 violations'], ['3 of 3', 'LLM referee runs above zero']].map(([v, l]) => (
-            <div key={l} className="rounded-2xl border border-line bg-white p-5">
+      <Section id="research" title="The research behind it." lede="Six methods, each measured. A change ships only if it wins against LLM buyers.">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[['32,482', 'Counterfactual judge', 'Every legal move replayed on the same random futures and scored by the official scorer. These measured gains are the labels.'],
+            ['k = 40', 'Pod, a learned veto', 'Nearest judged cases with a lower confidence bound, cross-validated by buyer family. It can only cancel the counter.'],
+            ['37', 'Domain randomisation', 'Buyer archetypes fitted to measured GLM and Qwen habits; about 20 settings drawn per negotiation.'],
+            ['140,000', 'Evolutionary red team', 'Buyers bred on Modal to beat the seller. The strongest plausible attacks became a permanent test set.'],
+            ['540', 'Paired LLM referee', 'Beluga and the planner on identical GLM and Qwen setups, bootstrap 95% intervals, three seeds: +0.73, +0.73, +0.57.'],
+            ['350,000', 'Invariant hunt', 'Hostile negotiations through the official harness, eight invariants on every reply: 0 failures.']].map(([v, k, d]) => (
+            <div key={k} className="rounded-2xl border border-line bg-white p-5">
               <div className="text-3xl font-semibold tracking-tight text-primary tabular">{v}</div>
-              <p className="mt-1 text-sm text-muted">{l}</p>
+              <p className="mt-2 font-semibold tracking-tight">{k}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{d}</p>
             </div>
           ))}
         </div>

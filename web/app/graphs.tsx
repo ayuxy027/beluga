@@ -76,7 +76,7 @@ export function Graphs() {
         note="The best possible is the score of selling at each buyer's hidden limit. Beluga reaches 87–94% of it with 0 violations and 0 deadlocks.">
         {seen => <ShareChart seen={seen} />}
       </Panel>
-      <Panel k="Evolutionary red team" title="Evolution learns to hurt the seller"
+      <Panel k="Evolutionary red team" title="100,000 buyers bred to beat the seller"
         note="30,000 random buyers, then 7 generations of 10,000 bred from those that cost the seller most. Mean loss climbs from 16.3 to 49.6 points; none of the 800 confirmed attacks behaves like a plausible LLM buyer.">
         {seen => <EvolveChart seen={seen} />}
       </Panel>
