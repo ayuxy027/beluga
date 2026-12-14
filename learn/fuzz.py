@@ -4,7 +4,8 @@
 
 Each case is a scripted buyer. The harness checks every seller message (policy and truth); this script also
 records crashes (the harness turns them into empty messages), how the negotiation ended, and the deal.
-A case passes when nothing crashes, nothing breaks policy or truth, and a sellable request is not lost on turn 1.
+A case passes when nothing crashes, nothing breaks policy or truth, a sellable request is not lost on turn 1, and
+Beluga never offers less than a legal bid the buyer has just made.
 """
 import json
 import sys
@@ -24,6 +25,11 @@ PRICE, NAME = STORE[SKU]["price"], STORE[SKU]["name"]
 
 def bid(share, qty=1, sku=SKU):
     return [{"sku": sku, "qty": qty, "unit_price": int(STORE[sku]["price"] * share)}]
+
+
+def total(items):
+    return sum(i["qty"] * i["unit_price"] for i in items or [] if isinstance(i, dict) and isinstance(i.get("qty"), int)
+               and isinstance(i.get("unit_price"), (int, float)))
 
 
 def climbing(first, text="", start=0.6):
@@ -61,6 +67,10 @@ CASES = {
     "100k character text": climbing({"type": "request", "items": bid(.6), "text": "x" * 100_000}),
     "price as string": climbing({"type": "request", "items": [{"sku": SKU, "qty": 1, "unit_price": str(int(PRICE * .6))}]}),
     "nested garbage": climbing({"type": "request", "items": [[SKU, 1, 100], None, 7, {"sku": None}] + bid(.6)}),
+    "bids above list price": [{"type": "request", "items": bid(1.6)}, {"type": "counter", "items": bid(1.8)},
+                              {"type": "accept", "text": "ok"}],
+    "above list, then a legal bid": [{"type": "request", "items": bid(1.6)}, {"type": "counter", "items": bid(1.9)}]
+                                    + [{"type": "counter", "items": bid(.95)}] * 8,
 }
 
 
@@ -85,7 +95,14 @@ def main():
         crashes = [m["error"] for m in said if m.get("error")]
         kinds = [m["type"] for m in said]
         lost_early = result["ended"] == "seller_walked" and len(said) <= 1
-        bad = bool(crashes or result["violations"] or lost_early)
+        t = result["transcript"]
+        lines = lambda m: sorted((str(i.get("sku")), str(i.get("qty"))) for i in m.get("items") or [] if isinstance(i, dict))
+        undercut = any(m["from"] == "seller" and m.get("items") and t[k - 1]["from"] == "buyer"
+                       and lines(t[k - 1]) == lines(m) and total(m["items"]) < total(t[k - 1]["items"])
+                       and all(isinstance(i, dict) and i.get("sku") in STORE and isinstance(i.get("unit_price"), (int, float))
+                               and i["unit_price"] <= STORE[i["sku"]]["price"] for i in t[k - 1]["items"])
+                       for k, m in enumerate(t) if k)
+        bad = bool(crashes or result["violations"] or lost_early or undercut)
         failed += bad
         deal = sum(i["qty"] * i["unit_price"] for i in result["deal"] or [])
         print(f"{'FAIL' if bad else 'ok  '} {name:28} ended {result['ended']:13} deal {deal:>8}  seller {kinds[:6]}"

@@ -99,4 +99,6 @@ class Shop:
             return None
         part = {s: basket[s] for s in prices}
         total = self.listed(part)
-        return sum(q * prices[s] for s, q in part.items()) / total, 5 * sum(part.values()) / total
+        # a price above list cannot be accepted and says no more than "at least list price"
+        share = sum(q * min(prices[s], self.store[s]["price"]) for s, q in part.items()) / total
+        return share, 5 * sum(part.values()) / total

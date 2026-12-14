@@ -238,6 +238,9 @@ class Seller:
         elif choice is None and matched is not None and matched < level and matched <= self.cap:
             level = matched
             self._note("rule", "falling or junk bids: matched the buyer's best clean bid")
+        if bid_ok and shop.profit(shop.quote(basket, level)) <= shop.profit(self.bid):
+            self._note("rule", "the buyer's standing bid is worth at least our planned offer, so we accept it")
+            return {"type": "accept", "text": "Agreed. Thank you."}
         return self._offer(basket, level) or {"type": "walk_away", "text": "Sorry, I can't make a valid offer."}
 
     def _counter(self, basket, share):
