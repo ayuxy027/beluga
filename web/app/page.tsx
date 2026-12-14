@@ -51,16 +51,16 @@ export default function Page() {
         </div>
       </nav>
 
-      <header id="top" className="relative -mt-16 h-[100svh] min-h-[760px] overflow-hidden">
+      <header id="top" className="relative h-[calc(100svh-4rem)] min-h-[700px] overflow-hidden">
         <Whale className="absolute inset-0" />
-        <div aria-hidden className="pointer-events-none absolute left-0 top-0 h-[62%] w-[72%] bg-[radial-gradient(ellipse_at_28%_42%,var(--color-canvas)_45%,transparent_70%)]" />
-        <div className="relative mx-auto max-w-6xl px-5 pt-[17vh] lg:px-8">
-          <p className="eyebrow rise">Seller agent · for AI buyers</p>
-          <h1 className="mt-5 max-w-[15ch] text-[clamp(2.8rem,1rem+5.2vw,6rem)] font-semibold leading-[0.93] tracking-[-0.055em]" aria-label={head.join(' ')}>
+        <div aria-hidden className="pointer-events-none absolute left-0 top-0 h-[60%] w-[64%] bg-[radial-gradient(ellipse_at_30%_40%,var(--color-canvas)_40%,transparent_70%)]" />
+        <div className="relative mx-auto max-w-6xl px-5 pt-[9vh] lg:px-8">
+          <h1 className="max-w-[15ch] text-[clamp(2.8rem,1rem+5.2vw,6rem)] font-semibold leading-[0.93] tracking-[-0.055em]" aria-label={head.join(' ')}>
             {head.map((w, k) => <span key={k} aria-hidden className="rise mr-[0.2em] inline-block" style={{ '--d': `${60 + k * 45}ms` } as React.CSSProperties}>{w}</span>)}
           </h1>
-          <p className="rise mt-7 max-w-md text-xl font-medium leading-snug tracking-tight text-ink" style={{ '--d': '420ms' } as React.CSSProperties}>
-            Reads the bid, never the pitch.
+          <p className="rise mt-7 max-w-xl text-[clamp(1.15rem,0.9rem+0.6vw,1.45rem)] font-medium leading-snug tracking-[-0.015em] text-ink" style={{ '--d': '420ms' } as React.CSSProperties}>
+            Beluga reads every bid, ignores every bluff, and closes near the most each AI buyer will really pay.
+            <span className="text-muted"> Tested on 350,000 hostile negotiations with zero violations.</span>
           </p>
           <div className="rise mt-8 flex flex-wrap gap-3" style={{ '--d': '520ms' } as React.CSSProperties}>
             <a href="#demo" onClick={() => setMode('watch')} className="btn-primary inline-flex items-center">Watch it negotiate</a>
