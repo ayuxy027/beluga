@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react'
 export const SOURCE = '/beluga-engraving.png'
 
 type P = [number, number]
-const SPINE: P[] = [[0.06, 0.66], [0.16, 0.68], [0.3, 0.73], [0.45, 0.76], [0.59, 0.74], [0.7, 0.65], [0.775, 0.5], [0.815, 0.35], [0.835, 0.24], [0.84, 0.17]]
+const SPINE: P[] = [[0.02, 0.6], [0.13, 0.635], [0.28, 0.7], [0.44, 0.735], [0.6, 0.715], [0.72, 0.62], [0.8, 0.46], [0.845, 0.29], [0.86, 0.17], [0.862, 0.1]]
 const BODY = 0.925 // share of the engraving used for the body; the edge-on flukes beyond it are replaced
 
 export type Source = { w: number; h: number; lum: Float32Array; top: Float32Array; bot: Float32Array; mid: Float32Array }
@@ -54,7 +54,7 @@ function catmull(pts: P[], n: number): P[] {
 export type Model = { cols: number; rows: number; x: Int16Array; y: Int16Array; t: Float32Array; seed: Float32Array }
 
 // Dots of the whale on a cols × rows grid covering w × h pixels, stable (dithered once).
-export function buildWhale(src: Source, cols: number, rows: number, w: number, h: number, girth = 1.0): Model {
+export function buildWhale(src: Source, cols: number, rows: number, w: number, h: number, girth = 1.25): Model {
   const spine = catmull(SPINE.map(([x, y]) => [x * w, y * h] as P), 48)
   const len = [0]
   for (let k = 1; k < spine.length; k++) len.push(len[k - 1] + Math.hypot(spine[k][0] - spine[k - 1][0], spine[k][1] - spine[k - 1][1]))
@@ -146,7 +146,7 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
 }
 
 // Draw the whale once: round dots, no motion.
-export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number, ink = '#0d1117') {
+export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number, ink = '#1f5fa8') {
   const path = new Path2D(), r = cell * 0.3, half = cell / 2
   for (let k = 0; k < m.x.length; k++) {
     const x = m.x[k] * cell + half, y = m.y[k] * cell + half
