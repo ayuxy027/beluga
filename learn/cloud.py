@@ -26,7 +26,7 @@ def main():
             mount = value
     command = args[1:]
     image = modal.Image.debian_slim(python_version="3.11").pip_install("numpy").add_local_dir(
-        ROOT, "/root/agentx", ignore=["**/.git", "**/__pycache__", ".env", ".cache", "learn/cases.tmp", "learn/functionBeluga"])
+        ROOT, "/root/beluga", ignore=["**/.git", "**/__pycache__", ".env", ".cache", "learn/cases.tmp", "learn/functionBeluga"])
     if mount:
         image = image.add_local_dir(mount, "/root/mount")
     app = modal.App("beluga-cloud")
@@ -34,9 +34,9 @@ def main():
     @app.function(image=image, cpu=float(cpu), memory=4096 + 512 * cpu, timeout=6 * 3600, serialized=True)
     def run(command, get):
         import subprocess
-        done = subprocess.run(command, cwd="/root/agentx", capture_output=True, text=True,
+        done = subprocess.run(command, cwd="/root/beluga", capture_output=True, text=True,
                               env={"PYTHONDONTWRITEBYTECODE": "1", "PATH": "/usr/local/bin:/usr/bin:/bin"})
-        files = {p: (Path("/root/agentx") / p).read_bytes() for p in get if (Path("/root/agentx") / p).exists()}
+        files = {p: (Path("/root/beluga") / p).read_bytes() for p in get if (Path("/root/beluga") / p).exists()}
         return done.returncode, done.stdout + done.stderr, files
 
     with app.run():

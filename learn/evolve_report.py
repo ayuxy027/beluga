@@ -3,7 +3,7 @@
     uv run --python 3.11 --with modal modal volume get --force beluga-evolve / .cache/evolve
     python3 learn/evolve_report.py
 
-"Plausible" means inside the ranges measured on the GLM and Qwen buyers (docs/melon-v2/habits.txt), with margin:
+"Plausible" means inside the ranges measured on the GLM and Qwen buyers (learn/habits.py), with margin:
 opens at 55-98% of its limit, rarely bids lower or repeats, little noise, accepts early enough, not movement-gated.
 """
 import json

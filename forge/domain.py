@@ -2,7 +2,7 @@
 
 Each archetype is a range for every setting. A negotiation draws its own settings from those ranges (seeded by
 the scenario, so the judge replays the same buyer), so one archetype is thousands of distinct buyers.
-The ranges are set from the measured habits of the GLM and Qwen buyers (docs/melon-v2/habits.txt):
+The ranges are set from the measured habits of the GLM and Qwen buyers (learn/habits.py):
 they open at 74-89% of their limit, close 22-50% of the remaining gap per reply, bid at most 93-97% of their
 limit but accept any offer up to it, leave after a stalled reply far more often than after a real cut, and
 seldom bid lower than before.

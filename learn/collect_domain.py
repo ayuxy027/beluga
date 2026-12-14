@@ -1,10 +1,10 @@
-"""Build the Melon v2 case library from the domain-randomised and red-team buyers, on Modal.
+"""Build Pod's case library from the domain-randomised and red-team buyers, on Modal.
 
-    uv run --python 3.11 --with modal python learn/collect_v2.py [turns_per_job] [negotiations_per_job]
+    uv run --python 3.11 --with modal python learn/collect_domain.py [turns_per_job] [negotiations_per_job]
 
 Uses collect.job, so every row has the same columns and label rule as learn/cases.db. With turns_per_job at or
 above the number of distinct turns in the job's negotiations, every turn of every negotiation is judged.
-Held-out archetypes (HELD) only appear in the test split. Output: learn/<name>; learn/cases-v3.db is the shipped one,
+Held-out archetypes (HELD) only appear in the test split. Output: learn/<name>; learn/cases-domain.db is the shipped one,
 judged with the counter as move 11.
 """
 import sqlite3
@@ -33,7 +33,7 @@ def main():
                 continue
             jobs += [(name, split, seed, negotiations, turns) for seed in seeds]
     version = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty"], capture_output=True, text=True).stdout.strip()
-    out = sys.argv[3] if len(sys.argv) > 3 else "cases-v3.db"
+    out = sys.argv[3] if len(sys.argv) > 3 else "cases-domain.db"
     target = ROOT / ".cache" / out
     target.unlink(missing_ok=True)
     db = sqlite3.connect(target)

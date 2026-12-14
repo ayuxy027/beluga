@@ -1,16 +1,16 @@
-"""Train and test Melon v2: act on the measured gains of the nearest judged turns, only when the evidence is strong.
+"""Tune Pod: act on the measured gains of the nearest judged turns, only when the evidence is strong.
 
-    uv run --with numpy python learn/melon.py [--db learn/cases.db,learn/cases-v3.db] [--export learn/head.json]
+    uv run --with numpy python learn/pod.py [--db learn/cases.db,learn/cases-domain.db] [--export learn/head.json]
 
-For each allowed move, Melon v2 takes the mean measured gain over the planner among the k nearest judged turns
-where that move was allowed, and its standard error. It plays the move with the best lower bound
-(mean - z * standard error) if that bound clears `margin`; otherwise the planner's move stands. Every judged turn
-counts, including those with no clear label, because their gains are still measured.
+For each allowed move, Pod takes the mean measured gain over the planner among the k nearest judged turns where that
+move was allowed, and its standard error. It plays the move with the best lower bound (mean - z * standard error) if
+that bound clears `margin`; otherwise the planner's move stands. Every judged turn counts, including those with no
+clear label, because their gains are still measured.
 
 Tuning is by buyer family: families are split into folds, and each fold is scored with only the other folds as
-memory, so a setting is chosen for families it has never seen (Melon v1 was tuned on the same families it was
-trained on). Feature weights are chosen by greedy backward elimination on the same objective. The test splits
-(held-out families) are scored once, at the end.
+memory, so a setting is chosen for families it has never seen. Feature weights are chosen by greedy backward
+elimination on the same objective, with at most MAXLOST losing picks. The test splits (held-out families) are
+scored once, at the end.
 """
 import json
 import sqlite3
@@ -63,7 +63,7 @@ def neighbours(Zm, Zq, k):
 
 
 def picks(nb, Gm, allowed_q, k, z, margin):
-    """Melon v2's move for every query, from its k nearest memory rows."""
+    """Pod's move for every query, from its k nearest memory rows."""
     g = Gm[nb[:, :k]]                               # queries x k x moves (nan where not allowed)
     n = np.sum(~np.isnan(g), 1)
     mean = np.nansum(g, 1) / np.maximum(n, 1)
@@ -124,7 +124,7 @@ def best_setting(X, G, allowed, lists):
 
 def main():
     args = sys.argv[1:]
-    dbs = (args[args.index("--db") + 1] if "--db" in args else "learn/cases.db,learn/cases-v3.db").split(",")
+    dbs = (args[args.index("--db") + 1] if "--db" in args else "learn/cases.db,learn/cases-domain.db").split(",")
     export = args[args.index("--export") + 1] if "--export" in args else None
     global MAXLOST
     MAXLOST = float(args[args.index("--maxlost") + 1]) if "--maxlost" in args else MAXLOST
@@ -170,7 +170,7 @@ def main():
             print(f"test, {name:26} n {mask.sum():5}  gain {s['gain']:+.4f}  acts {s['acts']:.3f}  precision {s['precision']:.3f}"
                   f"  lost {s['lost']:.3f}  recall {s['recall']:.3f}  (best possible {np.mean(np.maximum(o, 0)):+.4f})")
     if export:
-        Path(ROOT / export).write_text(json.dumps({"kind": "melon", "dbs": dbs, "k": int(k), "z": float(z), "margin": float(margin),
+        Path(ROOT / export).write_text(json.dumps({"kind": "pod", "dbs": dbs, "k": int(k), "z": float(z), "margin": float(margin),
                                                    "weights": [float(x) for x in w]}))
         print(f"wrote {export}")
 

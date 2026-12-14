@@ -1,4 +1,4 @@
-"""Evolutionary red team on Modal: breed buyers that beat the candidate seller (counter + Melon v3 veto).
+"""Evolutionary red team on Modal: breed buyers that beat the candidate seller (counter + Pod veto).
 
     uv run --python 3.11 --with modal modal run --detach learn/evolve.py [--first 30000 --per-gen 10000 --gens 7 --n 6]
     uv run --python 3.11 --with modal modal volume get beluga-evolve / .cache/evolve     # results, any time later
@@ -16,7 +16,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path("/root/agentx") if Path("/root/agentx/seller.py").exists() else Path(__file__).resolve().parent.parent
+ROOT = Path("/root/beluga") if Path("/root/beluga/seller.py").exists() else Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "kit"), str(ROOT / "learn")]
 OUT = ROOT / ".cache" / "evolve"
 CHUNK = 100
@@ -69,7 +69,7 @@ def evaluate(batch):
     from forge.domain import Domain
     from harness import load_policy, load_store, run_negotiation
     store, policy = load_store(), load_policy()
-    melon = head.load()
+    pod = head.load()
     out = []
     for cfg in configs:
         class Fixed(Domain):
@@ -78,7 +78,7 @@ def evaluate(batch):
         lost = [0.0, 0.0]
         for case in make_scenarios(store, policy, n, seed, {"red": Fixed}):
             best = ceiling(case, store, policy)
-            for j, (h, split, veto) in enumerate(((melon, 1.0, True), (None, 0.0, False))):
+            for j, (h, split, veto) in enumerate(((pod, 1.0, True), (None, 0.0, False))):
                 seller.HEAD, seller.COUNTER_ON, seller.VETO = h, bool(split), veto
                 for key, value in (attrs if j == 0 else {}).items():
                     setattr(seller, key, value)
@@ -92,14 +92,14 @@ import modal
 
 app = modal.App("beluga-evolve")
 image = modal.Image.debian_slim(python_version="3.11").add_local_dir(
-    ROOT, "/root/agentx", ignore=["**/.git", "**/__pycache__", ".env", ".cache", "learn/functionBeluga", "learn/cases.tmp"])
+    ROOT, "/root/beluga", ignore=["**/.git", "**/__pycache__", ".env", ".cache", "learn/functionBeluga", "learn/cases.tmp"])
 volume = modal.Volume.from_name("beluga-evolve", create_if_missing=True)
 
 
 @app.function(image=image, cpu=1.0, memory=1536, timeout=3600, retries=1)
 def score(batch):
     import sys
-    sys.path[:0] = ["/root/agentx", "/root/agentx/kit", "/root/agentx/learn"]
+    sys.path[:0] = ["/root/beluga", "/root/beluga/kit", "/root/beluga/learn"]
     import evolve
     return evolve.evaluate(batch)
 
@@ -108,7 +108,7 @@ def score(batch):
 def orchestrate(first, per_gen, gens, n, space="wide"):
     """Runs the whole search in the cloud, so the laptop can disconnect. Saves every generation to the volume."""
     import sys
-    sys.path[:0] = ["/root/agentx", "/root/agentx/kit", "/root/agentx/learn"]
+    sys.path[:0] = ["/root/beluga", "/root/beluga/kit", "/root/beluga/learn"]
     out = Path("/out") / space if space != "wide" else Path("/out")
     out.mkdir(parents=True, exist_ok=True)
     spec, rng, pool = ranges(space), random.Random(1234), []
@@ -149,7 +149,7 @@ def orchestrate(first, per_gen, gens, n, space="wide"):
 def recheck(space, label, attrs):
     """Re-score the confirmed attacks of `space` with candidate settings `attrs` (e.g. {"COUNTER_FROM": 3})."""
     import sys
-    sys.path[:0] = ["/root/agentx", "/root/agentx/kit", "/root/agentx/learn"]
+    sys.path[:0] = ["/root/beluga", "/root/beluga/kit", "/root/beluga/learn"]
     base = Path("/out") / space if space != "wide" else Path("/out")
     conf = json.loads((base / "confirmed.json").read_text())
     seen, rows = set(), []

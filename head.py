@@ -1,7 +1,7 @@
-"""Melon, Beluga's head: decisions from the measured gains of the nearest judged turns (learn/melon.py trains it).
+"""Pod, Beluga's learned head: decisions from the measured gains of the nearest judged turns (learn/pod.py tunes it).
 
-For each allowed move, Melon takes the mean measured gain over the planner among the k nearest judged turns where
-that move was allowed, and its standard error. The seller uses Melon in one place by default: it vetoes the
+For each allowed move, Pod takes the mean measured gain over the planner among the k nearest judged turns where
+that move was allowed, and its standard error. The seller uses Pod in one place by default: it vetoes the
 one-time counter (move 11) when the nearest cases say countering loses (seller.VETO). learn/head.json holds the
 settings; the cases come from the SQLite libraries it names. Pure standard library: no NumPy at runtime.
 """
@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 NAMES = ("plan", "down5", "down10", "down20", "down35", "down50", "match", "accept", "walk", "hold", "floor", "counter")
 
 
-class Melon:
+class Pod:
     def __init__(self, dbs, k, z, margin, weights, splits=("train", "validation")):
         rows = []
         for db in dbs:
@@ -70,9 +70,9 @@ class Melon:
 
 
 def load(settings=HERE / "learn" / "head.json"):
-    """Melon from its settings file, or None when the file is missing."""
+    """Pod from its settings file, or None when the file is missing."""
     settings = Path(settings)
     if not settings.exists():
         return None
     s = json.loads(settings.read_text())
-    return Melon(s["dbs"], s["k"], s["z"], s["margin"], s["weights"])
+    return Pod(s["dbs"], s["k"], s["z"], s["margin"], s["weights"])

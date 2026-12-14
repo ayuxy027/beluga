@@ -2,7 +2,7 @@
 signals model read in the buyer's message.
 
     python3 show.py kit.manipulator 0 neg-003
-    SIGNALS_URL=http://127.0.0.1:8095 SIGNALS_MODEL=laya-beluga python3 show.py kit.manipulator 0 neg-003
+    SIGNALS_URL=http://127.0.0.1:8095 SIGNALS_MODEL=<model> python3 show.py kit.manipulator 0 neg-003
 """
 import random
 import sys

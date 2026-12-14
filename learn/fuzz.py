@@ -1,6 +1,6 @@
-"""Jury-style attacks on the message format: what a person typing, or a sloppy LLM buyer, might send.
+"""Protocol fuzzing: malformed or sloppy messages a person typing, or a careless LLM buyer, might send.
 
-    python3 learn/jury.py          # the shipped seller (counter + Melon veto)
+    python3 learn/fuzz.py          # the shipped seller (counter + Pod veto)
 
 Each case is a scripted buyer. The harness checks every seller message (policy and truth); this script also
 records crashes (the harness turns them into empty messages), how the negotiation ended, and the deal.
