@@ -1,4 +1,4 @@
-export type Line = { sku: string; qty: number; unit_price?: number }
+export type Line = { sku: string; qty: number; unit_price?: number; read_as?: string }
 export type Product = { sku: string; name: string; category: string; price: number; stock: number }
 export type Belief = { mean: number; low: number; high: number; floor: number; best_bid: number }
 export type Message = { from: 'buyer' | 'seller'; type: string; items?: Line[]; text?: string; round?: number }
@@ -29,6 +29,16 @@ export type Watched = {
   violations: number
 }
 
+export type ReadResult = {
+  items: Line[]
+  understood: boolean
+  note: string
+  options?: { sku: string; name: string; price: number }[]
+  source: string | null
+  seconds: number
+}
+export type Explanation = { text: string | null; source: string | null; seconds: number }
+
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, body === undefined ? undefined : {
     method: 'POST',
@@ -46,6 +56,8 @@ export const api = {
   start: () => call<{ id: string }>('/api/session', {}),
   send: (id: string, msg: { type: string; items?: Line[]; text?: string }) => call<Reply | { done: Done }>(`/api/session/${id}/message`, msg),
   watch: (buyer: string, seed: number) => call<Watched>('/api/watch', { buyer, seed }),
+  read: (text: string, on_table: Record<string, number>) => call<ReadResult>('/api/read', { text, on_table }),
+  explain: (facts: Record<string, unknown>) => call<Explanation>('/api/explain', { facts }),
 }
 
 export const rupees = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`

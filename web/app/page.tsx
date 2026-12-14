@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, pct, rupees, total } from '../lib/api'
-import type { Done, Line, Message, Product, Turn, Watched } from '../lib/api'
+import type { Done, Explanation, Line, Message, Product, ReadResult, Turn, Watched } from '../lib/api'
 
 type Prices = Record<string, number>
 import { PriceChart } from './chart'
@@ -152,7 +152,7 @@ function WatchView({ buyers, list }: { buyers: string[]; list: Prices }) {
             </p>
           </Card>
         )}
-        <Why turn={turns.at(-1)} />
+        <Why turn={turns.at(-1)} messages={shown} list={list} audience="spectator" explainNow={finished} />
       </div>
     </div>
   )
@@ -171,6 +171,9 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
   const [done, setDone] = useState<Done | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [said, setSaid] = useState('')
+  const [reading, setReading] = useState(false)
+  const [parsed, setParsed] = useState<ReadResult | null>(null)
 
   const product = catalog.find(p => p.sku === chosen) ?? catalog.find(c => c.price >= 1000) ?? catalog[0]
   const sku = product?.sku ?? ''
@@ -180,13 +183,24 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
   const lastBid = [...messages].reverse().find(m => m.from === 'buyer' && m.items?.length)
   const started = messages.length > 0
 
-  const send = async (type: 'request' | 'counter' | 'accept' | 'walk_away') => {
+  const onTable = (): Record<string, number> =>
+    Object.fromEntries((lastOffer?.items ?? lastBid?.items ?? []).map(i => [i.sku, i.qty]))
+
+  const read = async (words: string, table: Record<string, number> = onTable()) => {
+    if (!words.trim()) return
+    setReading(true); setError('')
+    try { setParsed(await api.read(words, table)) } catch (e) { setError(String(e)) } finally { setReading(false) }
+  }
+
+  const send = async (type: 'request' | 'counter' | 'accept' | 'walk_away', typed?: { items: Line[]; text: string }) => {
     setBusy(true); setError('')
     try {
       const id = session ?? (await api.start()).id
       setSession(id)
-      const items: Line[] | undefined = type === 'request' || type === 'counter' ? [{ sku, qty, unit_price: price }] : undefined
-      const msg = { type, items, text: text || undefined }
+      const items: Line[] | undefined = typed
+        ? typed.items.map(({ sku: s, qty: q, unit_price: u }) => ({ sku: s, qty: q, unit_price: u }))
+        : type === 'request' || type === 'counter' ? [{ sku, qty, unit_price: price }] : undefined
+      const msg = { type, items, text: typed?.text ?? (text || undefined) }
       const res = await api.send(id, msg)
       const next: Message[] = [...messages, { from: 'buyer', ...msg }]
       if ('reply' in res) {
@@ -195,7 +209,7 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
       }
       setMessages(next)
       setDone(res.done ?? null)
-      setText('')
+      setText(''); setSaid(''); setParsed(null)
     } catch (e) {
       setError(String(e))
     } finally {
@@ -203,7 +217,7 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
     }
   }
 
-  const reset = () => { setSession(null); setMessages([]); setTurns([]); setDone(null); setError('') }
+  const reset = () => { setSession(null); setMessages([]); setTurns([]); setDone(null); setError(''); setSaid(''); setParsed(null) }
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -220,6 +234,20 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
           </div>
         ) : (
           <div className="mt-4 space-y-3 border-t border-line pt-4">
+            <div className="rounded-lg border border-accent/20 bg-accent-soft/40 p-3">
+              <div className="mb-2 flex items-center justify-between text-xs font-medium text-accent">
+                <span>Say it in your own words</span>
+                <span className="font-normal text-muted">The reader turns words into a bid you confirm. It never sets Beluga&apos;s price.</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input value={said} onChange={e => { setSaid(e.target.value); setParsed(null) }} placeholder={started ? "e.g. 4000 for both, or 'do dress 3800 mein'" : 'e.g. two Loomsy dresses for 4000'}
+                  className="input flex-1 min-w-56" onKeyDown={e => { if (e.key === 'Enter' && !reading) read(said) }} />
+                <button onClick={() => read(said)} disabled={reading || !said.trim()} className="btn">{reading ? 'Reading…' : 'Read'}</button>
+              </div>
+              {parsed && <ReadPreview parsed={parsed} list={list} catalog={catalog} busy={busy}
+                onSend={() => send(started ? 'counter' : 'request', { items: parsed.items, text: said })}
+                onPick={s => read(said, { [s]: onTable()[s] ?? 1 })} />}
+            </div>
             <div className="flex flex-wrap items-end gap-3">
               <Field label="Product">
                 <select value={sku} disabled={started} onChange={e => {
@@ -257,13 +285,43 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
 
       <div className="space-y-6 lg:col-span-5">
         <Card title="Prices by round"><PriceChart turns={turns} rounds={ROUNDS} /></Card>
-        <Why turn={turns.at(-1)} />
+        <Why turn={turns.at(-1)} messages={messages} list={list} audience="buyer" explainNow />
       </div>
     </div>
   )
 }
 
 /* ------------------------------------------------------------- components */
+
+function ReadPreview({ parsed, list, catalog, busy, onSend, onPick }: {
+  parsed: ReadResult; list: Prices; catalog: Product[]; busy: boolean; onSend: () => void; onPick: (sku: string) => void
+}) {
+  const name = (s: string) => catalog.find(p => p.sku === s)?.name ?? s
+  return (
+    <div className="mt-3 space-y-2 text-sm">
+      {parsed.items.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white px-3 py-2 ring-1 ring-line">
+          <div>
+            <div className="text-xs text-muted">Understood</div>
+            {parsed.items.map(i => (
+              <div key={i.sku} className="tabular"><span className="font-medium">{i.qty} × {name(i.sku)}</span> at {rupees(i.unit_price ?? 0)} each
+                <span className="text-muted"> · {pct((i.unit_price ?? 0) / (list[i.sku] ?? 1))} of list{i.read_as ? ` · read as ${i.read_as}` : ''}</span></div>
+            ))}
+            <div className="text-xs text-muted">Total {rupees(total(parsed.items))}</div>
+          </div>
+          <button onClick={onSend} disabled={busy} className="btn-primary">Send this bid</button>
+        </div>
+      )}
+      {parsed.note && <p className="text-xs text-muted">{parsed.note}</p>}
+      {!!parsed.options?.length && !parsed.items.length && (
+        <div className="flex flex-wrap gap-2">
+          {parsed.options.map(o => <button key={o.sku} onClick={() => onPick(o.sku)} className="rounded-full border border-line bg-white px-3 py-1 text-xs hover:border-accent">{o.name} · {rupees(o.price)}</button>)}
+        </div>
+      )}
+      {parsed.source && <p className="text-[11px] text-muted">Read by {parsed.source}{parsed.seconds ? ` in ${parsed.seconds.toFixed(1)} s` : ''}</p>}
+    </div>
+  )
+}
 
 function Transcript({ messages, turns, list, buyerName, empty }: { messages: Message[]; turns: Turn[]; list: Prices; buyerName: string; empty: string }) {
   const end = useRef<HTMLDivElement>(null)
@@ -325,12 +383,37 @@ function describe(items: Line[], list: Prices) {
   return `${items.map(i => `${i.qty} × ${i.sku}`).join(', ')} · ${each}${share}`
 }
 
-function Why({ turn }: { turn?: Turn }) {
+function Why({ turn, messages, list, audience, explainNow }: {
+  turn?: Turn; messages: Message[]; list: Prices; audience: 'buyer' | 'spectator'; explainNow: boolean
+}) {
+  const [said, setSaid] = useState<Record<string, Explanation>>({})
+  const asked = useRef(new Set<string>())
+  const key = turn ? `${audience}:${turn.round}:${messages.length}` : ''
+  useEffect(() => {
+    if (!turn || !explainNow || asked.current.has(key)) return
+    const seller = [...messages].reverse().find(m => m.from === 'seller')
+    const buyer = [...messages].reverse().find(m => m.from === 'buyer' && m.items?.length)
+    if (!seller) return
+    asked.current.add(key)
+    api.explain(facts(turn, buyer, seller, list, audience))
+      .then(r => setSaid(s => ({ ...s, [key]: r })))
+      .catch(() => setSaid(s => ({ ...s, [key]: { text: null, source: null, seconds: 0 } })))
+  }, [key, explainNow]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!turn) return null
   const layer = LAYERS[turn.layer] ?? LAYERS.planner
   const b = turn.belief
+  const words = said[key]
   return (
     <Card title="Why this move" aside={<span className={`rounded px-2 py-0.5 text-xs font-medium ${layer.tone}`}>{layer.label}</span>}>
+      {explainNow && (
+        <div className="mb-4 rounded-lg bg-accent-soft/50 px-3 py-2.5">
+          <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-accent">In plain words</div>
+          {!words ? <p className="text-sm text-muted">Reading the decision…</p>
+            : words.text ? <p className="text-sm text-ink">{words.text}</p>
+            : <p className="text-sm text-muted">The reader is unavailable; the reasons below come straight from Beluga.</p>}
+          {words?.source && <p className="mt-1 text-[11px] text-muted">Written by {words.source} in {words.seconds.toFixed(1)} s. It explains; it does not decide.</p>}
+        </div>
+      )}
       <ul className="space-y-1.5 text-sm">
         {turn.why.map((w, k) => <li key={k} className="text-ink/85">{plain(w)}</li>)}
       </ul>
@@ -399,4 +482,26 @@ function plain(why: string) {
   const veto = why.match(/^counter vetoed: mean gain ([-+\d.]+) over (\d+)/)
   if (veto) return `Pod checked whether to counter: in the ${veto[2]} most similar measured negotiations, countering lost ${Math.abs(Number(veto[1])).toFixed(2)} points on average, so Beluga takes the bid.`
   return why
+}
+
+function facts(turn: Turn, buyer: Message | undefined, seller: Message, list: Prices, audience: 'buyer' | 'spectator') {
+  const listTotal = (items?: Line[]) => (items ?? []).reduce((a, i) => a + i.qty * (list[i.sku] ?? 0), 0)
+  const priced = (items?: Line[]) => {
+    const l = listTotal(items)
+    return `${rupees(total(items))} for ${(items ?? []).map(i => `${i.qty} × ${i.sku}`).join(', ')}${l ? ` (${pct(total(items) / l)} of list)` : ''}`
+  }
+  const did: Record<string, string> = {
+    offer: `offered ${priced(seller.items)}`, accept: `accepted the buyer's bid${buyer ? ` of ${rupees(total(buyer.items))}` : ''}`,
+    walk_away: 'walked away', message: 'asked for product codes',
+  }
+  const b = turn.belief
+  return {
+    audience: audience === 'spectator' ? 'a spectator watching Beluga negotiate with a buyer' : 'the buyer',
+    round: turn.round,
+    buyer_bid: buyer ? priced(buyer.items) : 'no priced bid yet',
+    beluga_did: did[seller.type] ?? seller.type,
+    why: turn.why.map(w => plain(w).replace(/\bPod\b/g, 'Beluga').replace(/lost ([\d.]+) points on average/g, 'usually ended worse')
+      .replace(/countering lost ([\d.]+) points/g, 'countering usually ended worse')),
+    ...(b ? { beluga_estimate_of_buyer_limit: `${pct(b.mean)} of list (${pct(b.low)} to ${pct(b.high)})` } : {}),
+  }
 }

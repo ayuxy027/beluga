@@ -7,6 +7,9 @@ GET  /api/buyers                       scripted buyers that can be watched
 POST /api/session                      start a live negotiation; returns {"id"}
 POST /api/session/<id>/message         a buyer message {"type", "items", "text"}; returns Beluga's reply and its reasoning
 POST /api/watch                        {"buyer", "seed"}: a whole negotiation with a scripted buyer, turn by turn
+GET  /api/reader                       the reader's models and spend
+POST /api/explain                      {"facts"}: a plain-language explanation of a move Beluga has already made
+POST /api/read                         {"text", "on_table": {sku: qty}}: a typed bid as order lines, for the person to confirm
 
 Live play follows the evaluation harness: the buyer opens, the seller gets at most max_rounds replies, a buyer
 accept closes on the seller's last offer, a seller accept closes on the buyer's last bid, and the store's policy
@@ -23,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT), str(ROOT / "kit"), str(ROOT / "learn")]
 import judge
+import reader
 import seller as beluga
 from bench import ceiling
 from evaluate import score_one
@@ -174,6 +178,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, catalog())
         if self.path == "/api/buyers":
             return self._send(200, WATCHABLE)
+        if self.path == "/api/reader":
+            return self._send(200, reader.status())
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -194,6 +200,18 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body, dict):
                     raise ValueError("message must be an object")
                 return self._send(200, session.message(body))
+            if self.path == "/api/explain":
+                facts = body.get("facts") if isinstance(body, dict) else None
+                if not isinstance(facts, dict) or len(json.dumps(facts)) > 4000:
+                    raise ValueError("facts must be a small object")
+                return self._send(200, reader.explain(facts))
+            if self.path == "/api/read":
+                text = str(body.get("text", ""))[:300] if isinstance(body, dict) else ""
+                table = body.get("on_table") if isinstance(body.get("on_table"), dict) else {}
+                table = {str(k): v for k, v in table.items() if isinstance(v, int) and 0 < v <= 1000}
+                if not text.strip():
+                    raise ValueError("text is empty")
+                return self._send(200, reader.read_bid(text, catalog(), table))
             if self.path == "/api/watch":
                 return self._send(200, watch(str(body.get("buyer")), int(body.get("seed", 1))))
             self._send(404, {"error": "not found"})
