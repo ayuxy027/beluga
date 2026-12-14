@@ -83,9 +83,15 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
     return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
   }
   const reach = src.h * across
+  // only cells near the spine can be whale: skip the empty canvas before the expensive nearest-point search
+  const xs0 = spine.map(q => q[0]), ys0 = spine.map(q => q[1])
+  const minX = Math.min(...xs0) - reach, maxX = Math.max(...xs0) + reach, minY = Math.min(...ys0) - reach, maxY = Math.max(...ys0) + reach
   for (let r = 0; r < rows; r++) {
+    const pyRow = (r + 0.5) * ch
+    if (pyRow < minY || pyRow > maxY) continue
     for (let c = 0; c < cols; c++) {
-      const px = (c + 0.5) * cw, py = (r + 0.5) * ch
+      const px = (c + 0.5) * cw, py = pyRow
+      if (px < minX || px > maxX) continue
       let best = Infinity, bk = 0
       for (let k = 0; k <= last; k += 3) {
         const dx = px - spine[k][0], dy = py - spine[k][1], d = dx * dx + dy * dy
@@ -180,33 +186,40 @@ export function Whale({ shape = 'hero', className = '', dot = 3.6 }: { shape?: k
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     let model: Model | null = null, cell = 3, shown = 0, raf = 0, began = 0, alive = true, timer: ReturnType<typeof setTimeout> | undefined
     const paint = () => { if (!model) return; ctx.clearRect(0, 0, cv.width, cv.height); drawWhale(ctx, model, cell, shown) }
+    let built = '', wanted = false
     const build = async () => {
       const src = await loadSource()
       if (!alive) return
       const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight
+      if (`${w}x${h}x${dpr}` === built) return  // same size: keep the model
+      built = `${w}x${h}x${dpr}`
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr)
       const css = w < 700 ? dot * 0.85 : dot
       cell = css * dpr
       model = buildWhale(src, Math.ceil(w / css), Math.ceil(h / css), w, h, SHAPES[shape])
       paint()
+      if (wanted && !began) raf = requestAnimationFrame(grow)
     }
     const grow = (ms: number) => {
       if (!began) began = ms
-      const p = Math.min(1, (ms - began) / 1600)
+      const p = Math.min(1, (ms - began) / 900)
       shown = 1 - Math.pow(1 - p, 3)
       paint()
       if (p < 1) raf = requestAnimationFrame(grow)
     }
-    build()
+    loadSource()  // start fetching the engraving at once; build only when the whale is near the screen
+    const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); build() } }, { rootMargin: '300px' })
+    near.observe(cv)
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return
       io.disconnect()
-      if (still) { shown = 1; paint() } else raf = requestAnimationFrame(grow)
+      wanted = true
+      if (still) { shown = 1; paint() } else if (model) raf = requestAnimationFrame(grow)
     }, { threshold: 0.25 })
     io.observe(cv)
-    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(build, 150) })
+    const ro = new ResizeObserver(() => { if (!built) return; clearTimeout(timer); timer = setTimeout(build, 150) })
     ro.observe(cv)
-    return () => { alive = false; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); clearTimeout(timer) }
+    return () => { alive = false; cancelAnimationFrame(raf); near.disconnect(); io.disconnect(); ro.disconnect(); clearTimeout(timer) }
   }, [shape, dot])
   return <canvas ref={ref} className={`block h-full w-full ${className}`} aria-hidden />
 }
