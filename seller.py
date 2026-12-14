@@ -20,6 +20,7 @@ VETO = os.environ.get("SELLER_VETO", "1") != "0"  # Pod vetoes the counter when 
 VETO_Z = float(os.environ.get("SELLER_VETO_Z", "1.0"))  # veto when mean + VETO_Z x standard error < 0
 STATED_FLOOR = os.environ.get("SELLER_STATED_FLOOR", "1") != "0"  # never ask less than the buyer stated for this basket
 COUNTER_FROM = int(os.environ.get("SELLER_COUNTER_FROM", "1"))  # earliest turn for the counter (experiment)
+MATCH_SPLIT = float(os.environ.get("SELLER_MATCH_SPLIT", "0.5"))  # falling bids: meet halfway, never hand back the best bid exactly
 COUNTER = 0.3  # move 11: counter once, this share of the way from an acceptable bid back to our last offer
 
 
@@ -110,7 +111,8 @@ class Seller:
             return None
         best, latest = max(totals), self.shop.offered(self.heard[-1], basket)
         if latest is not None and latest < best * (1 - FALLING):
-            return best
+            ours = self.offer_share * self.shop.listed(basket) if self.shown == basket else best
+            return best + MATCH_SPLIT * max(0.0, ours - best)  # bid, then bid lower, must not name the price
         clean = [i for i in rows(self.heard[-1]) if i["sku"] in basket]
         if latest is not None and not self.shop.legal(self.bid) and self.shop.legal(clean):
             level = self.shop.fit(basket, latest)
