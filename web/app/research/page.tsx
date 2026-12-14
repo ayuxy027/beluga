@@ -1,12 +1,11 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { EvolveChart, ease, useSeen } from '../graphs'
-import { Logo } from '../logo'
+import { Nav } from '../nav'
+import families from './archetypes.json'
 import { Reveal } from '../reveal'
-import { Whale } from '../whale'
 
 // Every number on this page is measured; sources: the Pod research report, outputs/referee.txt,
 // .cache/evolve/log.txt, learn/hunt.py and learn/funny.py runs.
@@ -17,15 +16,10 @@ export default function Research() {
   const [tab, setTab] = useState<Tab>('seller')
   return (
     <div className="min-h-screen">
-      <nav className="sticky top-0 z-20 bg-canvas/80 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 lg:px-8">
-          <Link href="/" className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.03em]"><Logo /> beluga</Link>
-          <Link href="/#demo" className="btn-primary inline-flex items-center">Try it</Link>
-        </div>
-      </nav>
+      <Nav />
 
       <header className="relative mx-auto max-w-6xl px-5 pt-16 lg:px-8">
-        <div aria-hidden className="pointer-events-none absolute right-0 top-6 hidden h-[320px] w-[44%] lg:block"><Whale shape="head" dot={3.4} /></div>
+
         <p className="eyebrow">Research report</p>
         <h1 className="relative mt-4 max-w-3xl text-[clamp(2.6rem,1rem+4.6vw,5rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
           How Beluga found the one move the seller was missing.
@@ -45,7 +39,7 @@ export default function Research() {
         <div className="mt-12 inline-flex rounded-full border border-line bg-white p-1 text-sm">
           {([['seller', 'The seller & Pod'], ['redteam', 'Red team & robustness']] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)}
-              className={`rounded-full px-5 py-2 font-medium transition ${tab === k ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>{l}</button>
+              className={`rounded-full px-5 py-2 font-medium transition ${tab === k ? 'bg-primary text-white' : 'text-muted hover:text-ink'}`}>{l}</button>
           ))}
         </div>
       </header>
@@ -69,7 +63,13 @@ function SellerTab() {
         0 violations and 0 deadlocks. Across 174 counters to LLM buyers, <b>none walked away</b>.
       </Summary>
 
-      <Block n={1} title="What LLM buyers actually do" lede="Measured from GLM and Qwen negotiations before any change was made.">
+      <Block n={1} title="Every simulated buyer, on one chart" lede="61 buyer families: 37 domain archetypes fitted to LLM habits and 24 red-team families found by searching for the buyers that hurt it most. 3,180 negotiations, 0 violations.">
+        <Figure title="Share of the best possible score against deal rate" note="Each dot is one buyer family. Archetypes cluster high and right; the red team was built to pull the seller down-left, and still never caused a violation.">
+          {seen => <Families seen={seen} />}
+        </Figure>
+      </Block>
+
+      <Block n={2} title="What LLM buyers actually do" lede="Measured from GLM and Qwen negotiations before any change was made.">
         <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
           {[['74–89%', 'of their limit is where they open'], ['93–97%', 'of their limit is the most they ever bid'],
             ['58%', 'of negotiations end by turn 4; only 17% reach turn 10'], ['82 / 82', 'feasible GLM negotiations closed']].map(([v, l]) => (
@@ -88,7 +88,7 @@ function SellerTab() {
           allowed moves never included holding out. No learned head could have found the lever, because it was not on the menu.</Insight>
       </Block>
 
-      <Block n={2} title="The missing move: counter once" lede="Move 11 was added to the planner's menu, then measured on every buyer family.">
+      <Block n={3} title="The missing move: counter once" lede="Move 11 was added to the planner's menu, then measured on every buyer family.">
         <div className="grid gap-4 md:grid-cols-2">
           <Figure title="How far back to counter" note="Gain over the planner on 2,220 domain-randomised negotiations. 50% gains most on scripted buyers but is noisy on Qwen (buyers walk), so 30% shipped.">
             {seen => <Bars seen={seen} max={0.9} plus rows={[['15% of the way back', 0.37, 'ice'], ['20%', 0.47, 'ice'], ['30% (shipped)', 0.65, 'ink'], ['50%', 0.75, 'ice']]} />}
@@ -99,7 +99,7 @@ function SellerTab() {
         </div>
       </Block>
 
-      <Block n={3} title="Every design, against LLM buyers" lede="Paired with the planner on the same 180 GLM and Qwen setups (seed 77). Points = 100 × mean score; whiskers are 95% bootstrap intervals.">
+      <Block n={4} title="Every design, against LLM buyers" lede="Paired with the planner on the same 180 GLM and Qwen setups (seed 77). Points = 100 × mean score; whiskers are 95% bootstrap intervals.">
         <Figure title="Forest plot: gain over the planner" note="Free-moving heads that won on scripted buyers were neutral or negative here. Only designs built around the counter clear zero.">
           {seen => <Forest seen={seen} rows={[
             ['Head with free moves (first)', 0.0, 0.0, 0.0, false],
@@ -119,7 +119,7 @@ function SellerTab() {
         ]} />
       </Block>
 
-      <Block n={4} title="Why we never trust scripted buyers alone" lede="The same designs on scripted buyer families. Points over the planner, 95% intervals.">
+      <Block n={5} title="Why we never trust scripted buyers alone" lede="The same designs on scripted buyer families. Points over the planner, 95% intervals.">
         <Table head={['Design', 'Domain (2,220)', 'Held-out archetypes (420)', 'Red team (960)']} rows={[
           ['Head, retrained', '+0.38 (+0.10..+0.67)', '+0.34 (−0.16..+0.84)', '+2.55 (+1.48..+3.67)'],
           ['Head, cross-validated', '+0.39 (+0.15..+0.65)', '+0.54 (+0.12..+1.08)', '+2.56 (+1.46..+3.60)'],
@@ -131,7 +131,7 @@ function SellerTab() {
           That is the ship rule: <b>only what wins against LLM buyers ships.</b></Insight>
       </Block>
 
-      <Block n={5} title="Pod, the learned head" lede="k-nearest-neighbour over measured gains, with a lower confidence bound. It can only veto, so it cannot make the plan worse.">
+      <Block n={6} title="Pod, the learned head" lede="k-nearest-neighbour over measured gains, with a lower confidence bound. It can only veto, so it cannot make the plan worse.">
         <div className="grid gap-4 md:grid-cols-3">
           {[['How labels are made', 'A counterfactual judge replays each negotiation with every legal move, with common random numbers, and scores the outcomes with the official scorer. 32,482 judged turns.'],
             ['How it decides', '40 nearest measured cases on 27 of 30 state features. Vetoes the counter only when the mean gain is below zero by more than one standard error.'],
@@ -141,7 +141,7 @@ function SellerTab() {
         </div>
       </Block>
 
-      <Block n={6} title="Reviewed, then attacked" lede="Five independent reviewers read the design; a skeptic tried to refute every finding before it counted.">
+      <Block n={7} title="Reviewed, then attacked" lede="Five independent reviewers read the design; a skeptic tried to refute every finding before it counted.">
         <div className="grid gap-4 md:grid-cols-2">
           <List title="Confirmed and fixed" ok items={['The first head voted “keep” 77% of the time, so it almost never acted', 'It was tuned in-family; now validated across families', 'The head ran before the cooperative guard and could undo it', 'Unreadable first messages got a walk instead of a question']} />
           <List title="Checked and refuted" items={['Buyers bidding above their limit', "A winner's-curse effect in the labels", 'Snub counting errors', 'The held-bid fallback']} />
@@ -210,7 +210,7 @@ function RedTeamTab() {
             ['Stale-bid undercut', 'An old bid blocked acceptance and caused an undercut. Fixed with the lower of cap and floor.'],
             ['Lines in chat messages', 'Priced lines inside a “message” turn were ignored (29 of 30,000). Now read.']].map(([t, d], k) => (
             <li key={t} className="rounded-2xl border border-line bg-white p-5">
-              <span className="absolute -left-[7px] mt-1.5 h-3 w-3 rounded-full border-2 border-canvas bg-ink" />
+              <span className="absolute -left-[7px] mt-1.5 h-3 w-3 rounded-full border-2 border-canvas bg-primary" />
               <div className="flex items-baseline gap-3"><span className="font-mono text-xs text-muted">{String(k + 1).padStart(2, '0')}</span><b className="tracking-tight">{t}</b></div>
               <p className="mt-1 text-sm text-ink/80">{d}</p>
             </li>
@@ -223,9 +223,43 @@ function RedTeamTab() {
 
 /* -------------------------------------------------------------- components */
 
+type Family = { buyer: string; kind: string; n: number; share: number; deals: number; violations: number; rounds: number }
+
+function Families({ seen }: { seen: boolean }) {
+  const rows = families as Family[]
+  const W = 900, H = 380, L = 48, R = 16, T = 14, B = 36
+  const x = (v: number) => L + v * (W - L - R), y = (v: number) => T + (1 - v) * (H - T - B)
+  const named = new Set(['LlmTough', 'LlmLiar', 'LlmFriendly', 'LlmBusy', 'SteelDeal', 'Hurried'])
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Every simulated buyer family by share of best and deal rate">
+        {[0, 0.25, 0.5, 0.75, 1].map(v => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--color-line)" />
+            <text x={L - 8} y={y(v) + 4} fontSize="11" textAnchor="end" fill="var(--color-faint)">{v * 100}%</text>
+            <text x={x(v)} y={H - 12} fontSize="11" textAnchor="middle" fill="var(--color-faint)">{v * 100}%</text>
+          </g>
+        ))}
+        <text x={W - R} y={H - 24} fontSize="11" textAnchor="end" fill="var(--color-muted)">share of best possible score →</text>
+        <text x={L + 6} y={T + 12} fontSize="11" fill="var(--color-muted)">↑ deal rate</text>
+        {rows.map((f, k) => (
+          <g key={f.buyer} className="transition-all duration-[900ms] ease-out" style={{ opacity: seen ? 1 : 0, transitionDelay: `${k * 12}ms` }}>
+            <circle cx={x(f.share)} cy={y(f.deals)} r={f.kind === 'archetype' ? 6 : 5} fill={f.kind === 'archetype' ? 'var(--color-primary)' : 'var(--color-ice)'} fillOpacity="0.85" stroke="white" strokeWidth="1.5" />
+            {named.has(f.buyer) && <text x={x(f.share) - 9} y={y(f.deals) + 4} fontSize="11" textAnchor="end" fill="var(--color-ink)">{f.buyer.replace(/^Llm/, 'LLM ')}</text>}
+          </g>
+        ))}
+      </svg>
+      <div className="mt-2 flex gap-5 text-xs text-muted">
+        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-primary" />Domain archetypes (37)</span>
+        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-ice" />Red-team families (24)</span>
+      </div>
+    </div>
+  )
+}
+
 function Summary({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-2xl bg-ink p-7 text-white">
+    <div className="rounded-2xl bg-deep p-7 text-white">
       <p className="text-sm font-medium text-white/55">Executive summary</p>
       <p className="mt-3 max-w-4xl text-lg leading-relaxed text-white/90 [&_b]:font-semibold [&_b]:text-white">{children}</p>
     </div>
@@ -236,7 +270,7 @@ function Block({ n, title, lede, children }: { n: number; title: string; lede: s
   return (
     <Reveal><section>
       <div className="mb-6 flex items-start gap-4">
-        <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink font-mono text-sm text-white">{n}</span>
+        <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary font-mono text-sm text-white">{n}</span>
         <div>
           <h2 className="text-[clamp(1.5rem,1.1rem+1.2vw,2.2rem)] font-semibold leading-tight tracking-[-0.03em]">{title}</h2>
           <p className="mt-1.5 max-w-3xl text-muted">{lede}</p>
@@ -262,7 +296,7 @@ function Insight({ children }: { children: ReactNode }) {
   return <p className="mt-4 rounded-2xl border border-accent/20 bg-accent-soft/60 px-5 py-4 text-sm leading-relaxed text-ink/85">{children}</p>
 }
 
-const TONE: Record<string, string> = { ink: 'bg-ink', ice: 'bg-ice', bad: 'bg-bad' }
+const TONE: Record<string, string> = { ink: 'bg-primary', ice: 'bg-ice', bad: 'bg-bad' }
 
 function Bars({ rows, max, seen, unit = '', plus = false }: { rows: [string, number, string][]; max: number; seen: boolean; unit?: string; plus?: boolean }) {
   return (
@@ -306,10 +340,10 @@ function Forest({ rows, seen }: { rows: [string, number, number, number, boolean
           <div key={l} className="grid grid-cols-[240px_1fr_64px] items-center gap-3 text-sm">
             <span className={ship ? 'font-semibold' : 'text-muted'}>{l}</span>
             <div className="relative h-8 rounded-md bg-canvas">
-              <div className="absolute inset-y-0 w-px bg-ink/30" style={{ left: x(0) }} />
-              <div className={`absolute top-1/2 h-[2px] -translate-y-1/2 ${ship ? 'bg-ink' : 'bg-ice'} ${ease}`}
+              <div className="absolute inset-y-0 w-px bg-primary/30" style={{ left: x(0) }} />
+              <div className={`absolute top-1/2 h-[2px] -translate-y-1/2 ${ship ? 'bg-primary' : 'bg-ice'} ${ease}`}
                 style={{ left: x(a), width: seen ? `${((b - a) / (hi - lo)) * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
-              <div className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${ship ? 'bg-ink' : 'border-2 border-ice bg-white'} ${ease}`}
+              <div className={`absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${ship ? 'bg-primary' : 'border-2 border-ice bg-white'} ${ease}`}
                 style={{ left: seen ? x(m) : x(0), transitionDelay: `${k * 90}ms` }} />
             </div>
             <span className={`text-right tabular ${ship ? 'font-semibold' : ''}`}>{m >= 0 ? '+' : ''}{m.toFixed(2)}</span>
@@ -335,7 +369,7 @@ function Table({ head, rows, compact = false }: { head: string[]; rows: ReactNod
 }
 
 function Badge({ ok, label }: { ok: boolean; label?: string }) {
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ok ? 'bg-ink text-white' : 'bg-canvas text-muted ring-1 ring-line'}`}>{label ?? (ok ? 'Shipped' : 'Rejected')}</span>
+  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ok ? 'bg-primary text-white' : 'bg-canvas text-muted ring-1 ring-line'}`}>{label ?? (ok ? 'Shipped' : 'Rejected')}</span>
 }
 
 function List({ title, items, ok = false }: { title: string; items: string[]; ok?: boolean }) {
@@ -343,7 +377,7 @@ function List({ title, items, ok = false }: { title: string; items: string[]; ok
     <div className="rounded-2xl border border-line bg-white p-6">
       <p className="eyebrow">{title}</p>
       <ul className="mt-4 space-y-2.5 text-sm">
-        {items.map(i => <li key={i} className="flex gap-3"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${ok ? 'bg-ink' : 'border border-muted'}`} />{i}</li>)}
+        {items.map(i => <li key={i} className="flex gap-3"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${ok ? 'bg-primary' : 'border border-muted'}`} />{i}</li>)}
       </ul>
     </div>
   )

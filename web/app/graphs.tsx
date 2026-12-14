@@ -94,10 +94,10 @@ function GainChart({ seen }: { seen: boolean }) {
           <rect x={x(k) - 34} width="68" rx="6" fill="var(--color-accent-soft)"
             y={seen ? y(g.gain) : y(0)} height={seen ? y(0) - y(g.gain) : 0} className={ease} style={{ transitionDelay: `${k * 120}ms` }} />
           <g className={ease} style={{ opacity: seen ? 1 : 0, transitionDelay: `${400 + k * 120}ms` }}>
-            <line x1={x(k)} x2={x(k)} y1={y(g.lo)} y2={y(g.hi)} stroke="var(--color-ink)" strokeWidth="1.5" />
-            <line x1={x(k) - 8} x2={x(k) + 8} y1={y(g.lo)} y2={y(g.lo)} stroke="var(--color-ink)" strokeWidth="1.5" />
-            <line x1={x(k) - 8} x2={x(k) + 8} y1={y(g.hi)} y2={y(g.hi)} stroke="var(--color-ink)" strokeWidth="1.5" />
-            <circle cx={x(k)} cy={y(g.gain)} r="4.5" fill="var(--color-ink)" />
+            <line x1={x(k)} x2={x(k)} y1={y(g.lo)} y2={y(g.hi)} stroke="var(--color-primary)" strokeWidth="1.5" />
+            <line x1={x(k) - 8} x2={x(k) + 8} y1={y(g.lo)} y2={y(g.lo)} stroke="var(--color-primary)" strokeWidth="1.5" />
+            <line x1={x(k) - 8} x2={x(k) + 8} y1={y(g.hi)} y2={y(g.hi)} stroke="var(--color-primary)" strokeWidth="1.5" />
+            <circle cx={x(k)} cy={y(g.gain)} r="4.5" fill="var(--color-primary)" />
             <text x={x(k) + 14} y={y(g.gain) + 4} fontSize="13" fontWeight="600" fill="var(--color-ink)" className="tabular">+{g.gain.toFixed(2)}</text>
           </g>
           <text x={x(k)} y={H - 8} fontSize="11" textAnchor="middle" fill="var(--color-muted)">{g.run}</text>
@@ -116,7 +116,7 @@ function ShareChart({ seen }: { seen: boolean }) {
           <div key={k} className="grid grid-cols-[88px_1fr_52px] items-center gap-3 text-xs">
             <span className="text-muted">{r.run}, {r.model}</span>
             <div className="relative h-6 overflow-hidden rounded-md bg-canvas">
-              <div className={`absolute inset-y-0 left-0 rounded-md bg-ink ${ease}`} style={{ width: seen ? `${share * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
+              <div className={`absolute inset-y-0 left-0 rounded-md bg-primary ${ease}`} style={{ width: seen ? `${share * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
               <div className={`absolute inset-y-0 w-px bg-ice ${ease}`} style={{ left: seen ? `${core * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
             </div>
             <span className="text-right font-semibold tabular">{(share * 100).toFixed(1)}%</span>
@@ -124,7 +124,7 @@ function ShareChart({ seen }: { seen: boolean }) {
         )
       })}
       <div className="flex gap-4 pt-1 text-[11px] text-muted">
-        <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-ink" />Beluga</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-primary" />Beluga</span>
         <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-px bg-ice" style={{ width: 2 }} />Planner alone</span>
         <span>Full bar = best possible</span>
       </div>
@@ -148,11 +148,11 @@ export function EvolveChart({ seen }: { seen: boolean }) {
       ))}
       <path d={area} fill="var(--color-accent-soft)" className={ease} style={{ opacity: seen ? 1 : 0 }} />
       <path d={line(EVOLVE.p90)} fill="none" stroke="var(--color-ice)" strokeWidth="1.5" strokeDasharray="4 4" className={ease} style={{ opacity: seen ? 1 : 0 }} />
-      <path d={line(EVOLVE.mean)} fill="none" stroke="var(--color-ink)" strokeWidth="2.5" pathLength={1}
+      <path d={line(EVOLVE.mean)} fill="none" stroke="var(--color-primary)" strokeWidth="2.5" pathLength={1}
         strokeDasharray="1" strokeDashoffset={seen ? 0 : 1} className="transition-[stroke-dashoffset] duration-[1800ms] ease-out" />
       {EVOLVE.mean.map((v, g) => (
         <g key={g}>
-          <circle cx={x(g)} cy={y(v)} r="3.5" fill="var(--color-ink)" className={ease} style={{ opacity: seen ? 1 : 0, transitionDelay: `${g * 180}ms` }} />
+          <circle cx={x(g)} cy={y(v)} r="3.5" fill="var(--color-primary)" className={ease} style={{ opacity: seen ? 1 : 0, transitionDelay: `${g * 180}ms` }} />
           <text x={x(g)} y={H - 8} fontSize="11" textAnchor="middle" fill="var(--color-muted)">{g === 0 ? 'random' : `gen ${g}`}</text>
         </g>
       ))}
@@ -181,7 +181,7 @@ function BuyerChart({ seen }: { seen: boolean }) {
         const cx = L + bw * (k + 0.5)
         return (
           <g key={b.name}>
-            <rect x={cx - 42} width="84" rx="6" fill="var(--color-ink)" y={seen ? y(b.score) : y(0)} height={seen ? y(0) - y(b.score) : 0}
+            <rect x={cx - 42} width="84" rx="6" fill="var(--color-primary)" y={seen ? y(b.score) : y(0)} height={seen ? y(0) - y(b.score) : 0}
               className={ease} style={{ transitionDelay: `${k * 120}ms` }} />
             <text x={cx} y={y(b.score) - 8} fontSize="13" fontWeight="600" textAnchor="middle" fill="var(--color-ink)"
               className={ease} style={{ opacity: seen ? 1 : 0, transitionDelay: `${500 + k * 120}ms` }}>{b.score}</text>

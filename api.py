@@ -7,6 +7,7 @@ GET  /api/buyers                       scripted buyers that can be watched
 POST /api/session                      start a live negotiation; returns {"id"}
 POST /api/session/<id>/message         a buyer message {"type", "items", "text"}; returns Beluga's reply and its reasoning
 POST /api/watch                        {"buyer", "seed"}: a whole negotiation with a scripted buyer, turn by turn
+POST /api/bench                        {"buyers": [...], "seeds": n}: many negotiations in parallel, as price paths and scores
 GET  /api/reader                       the reader's models and spend
 POST /api/explain                      {"facts"}: a plain-language explanation of a move Beluga has already made
 POST /api/read                         {"text", "on_table": {sku: qty}}: a typed bid as order lines, for the person to confirm
@@ -15,8 +16,11 @@ Live play follows the evaluation harness: the buyer opens, the seller gets at mo
 accept closes on the seller's last offer, a seller accept closes on the buyer's last bid, and the store's policy
 and stock are checked on every line.
 """
+import hashlib
 import json
 import random
+import sqlite3
+from concurrent.futures import ProcessPoolExecutor
 import sys
 import threading
 import uuid
@@ -136,7 +140,7 @@ class Recorder:
         return reply
 
 
-def watch(buyer, seed):
+def play(buyer, seed):
     if buyer not in WATCHABLE:
         raise ValueError(f"unknown buyer {buyer!r}")
     cls, cases = judge.cases(buyer, seed, 1)
@@ -148,6 +152,61 @@ def watch(buyer, seed):
             "deal": outcome(result["deal"], result["deal"]), "score": round(100 * s["score"], 2),
             "best": round(100 * ceiling(case, STORE, POLICY), 2), "limit": case["reservation"],
             "violations": len(result["violations"])}
+
+
+# Every watched negotiation is cached in SQLite, keyed by the seller's own code, so a changed seller is replayed.
+VERSION = hashlib.sha1(b"".join((ROOT / f).read_bytes() for f in
+                                ("seller.py", "shop.py", "belief.py", "plan.py", "persona.py", "head.py", "learn/head.json"))).hexdigest()[:12]
+DB = ROOT / ".cache" / "bench.db"
+DB.parent.mkdir(exist_ok=True)
+with sqlite3.connect(DB) as db:
+    db.execute("create table if not exists runs (version text, buyer text, seed int, body text, primary key (version, buyer, seed))")
+POOL = None
+
+
+def cached(pairs):
+    with sqlite3.connect(DB) as db:
+        rows = db.execute(f"select buyer, seed, body from runs where version = ? and (buyer, seed) in "
+                          f"(values {','.join('(?, ?)' for _ in pairs)})", [VERSION, *[v for p in pairs for v in p]]).fetchall()
+    return {(b, s): json.loads(body) for b, s, body in rows}
+
+
+def store(runs):
+    with sqlite3.connect(DB) as db:
+        db.executemany("insert or replace into runs values (?, ?, ?, ?)", [(VERSION, r["buyer"], r["seed"], json.dumps(r)) for r in runs])
+
+
+def watch(buyer, seed):
+    hit = cached([(buyer, seed)]).get((buyer, seed))
+    if hit:
+        return hit
+    run = play(buyer, seed)
+    store([run])
+    return run
+
+
+def summary(run):
+    """What the bench view plots: the price path by round, and the result."""
+    return {"buyer": run["buyer"], "seed": run["seed"], "ended": run["ended"], "score": run["score"], "best": run["best"],
+            "limit": run["limit"], "violations": run["violations"],
+            "offers": [t["offer_share"] for t in run["turns"]], "bids": [t["bid_share"] for t in run["turns"]],
+            "deal": run["deal"]["share_of_list"] if run["deal"] else None}
+
+
+def bench(buyers, seeds):
+    global POOL
+    buyers = [b for b in dict.fromkeys(buyers) if b in WATCHABLE][:46]
+    if not buyers or not 1 <= seeds <= 20:
+        raise ValueError("pick at least one known buyer and 1 to 20 scenarios")
+    pairs = [(b, s) for b in buyers for s in range(1, seeds + 1)]
+    have = cached(pairs)
+    todo = [p for p in pairs if p not in have]
+    if todo:
+        POOL = POOL or ProcessPoolExecutor(max_workers=6)
+        fresh = list(POOL.map(play, *zip(*todo), chunksize=4))
+        store(fresh)
+        have.update({(r["buyer"], r["seed"]): r for r in fresh})
+    return {"version": VERSION, "cached": len(pairs) - len(todo), "played": len(todo), "runs": [summary(have[p]) for p in pairs]}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -212,6 +271,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not text.strip():
                     raise ValueError("text is empty")
                 return self._send(200, reader.read_bid(text, catalog(), table))
+            if self.path == "/api/bench":
+                return self._send(200, bench([str(b) for b in body.get("buyers", [])], int(body.get("seeds", 5))))
             if self.path == "/api/watch":
                 return self._send(200, watch(str(body.get("buyer")), int(body.get("seed", 1))))
             self._send(404, {"error": "not found"})

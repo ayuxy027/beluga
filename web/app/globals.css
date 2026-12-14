@@ -1,16 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #f7f7f4;
-  --color-ink: #0d1117;
-  --color-muted: #6a7078;
-  --color-line: #e6e4de;
-  --color-accent: #2f6aa8;
-  --color-accent-soft: #e9f0f7;
-  --color-ice: #7ea6cf;
-  --color-bid: #c47a12;
+  --color-canvas: #f6f8fb;
+  --color-ink: #0e1726;
+  --color-muted: #5a6678;
+  --color-faint: #8a95a6;
+  --color-line: #e3e8f0;
+  --color-quiet: #eef3fa;
+  --color-primary: #1d6ff2;
+  --color-deep: #1f5fa8;
+  --color-accent: #1d6ff2;
+  --color-accent-soft: #eaf2ff;
+  --color-ice: #8fb4ec;
+  --color-bid: #d9822b;
   --color-good: #1d8a5b;
-  --color-bad: #c0392b;
+  --color-bad: #d64545;
   --font-sans: var(--font-geist), ui-sans-serif, -apple-system, Helvetica, Arial, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, Menlo, monospace;
 }
@@ -23,8 +27,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 @media (prefers-reduced-motion: reduce) { .rise { animation: none; } html { scroll-behavior: auto; } }
 
 @layer components {
-  .input { @apply h-10 rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none transition focus:border-ink/40 focus:ring-4 focus:ring-ink/5 disabled:bg-canvas disabled:text-muted; }
-  .btn { @apply h-10 rounded-full border border-line bg-white px-4 text-sm font-medium text-ink transition hover:border-ink/30 disabled:opacity-50; }
-  .btn-primary { @apply h-10 rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-ink/85 disabled:opacity-50; }
-  .eyebrow { @apply text-sm font-medium text-muted; }
+  .input { @apply h-10 rounded-xl border border-line bg-white px-3 text-sm text-ink outline-none transition focus:border-primary/50 focus:ring-4 focus:ring-primary/10 disabled:bg-canvas disabled:text-muted; }
+  .btn { @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-medium text-ink shadow-[0_1px_2px_rgba(14,23,38,0.06)] transition-[background-color,border-color,box-shadow] duration-150 hover:border-primary/30 hover:bg-quiet active:translate-y-px disabled:pointer-events-none disabled:opacity-50; }
+  .btn-primary { @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(29,111,242,0.7),inset_0_1px_0_rgba(255,255,255,0.35),inset_0_-2px_3px_rgba(8,40,110,0.28)] transition-[background-color,box-shadow] duration-150 hover:bg-[#1a63da] active:translate-y-px disabled:pointer-events-none disabled:opacity-50; }
+  .eyebrow { @apply text-sm font-medium text-primary; }
 }
