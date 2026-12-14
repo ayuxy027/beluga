@@ -11,6 +11,9 @@ import families from './archetypes.json'
 // .cache/domainbench-*.json, and the learn/hunt.py and learn/funny.py runs.
 
 const TOC: [string, string, string][] = [
+  ['build', 'system', 'The research loop'],
+  ['build', 'journey', 'Built in three weeks'],
+  ['build', 'compute', 'Compute'],
   ['seller', 'habits', 'What LLM buyers do'],
   ['seller', 'counter', 'The missing move'],
   ['seller', 'designs', 'Every design, tested'],
@@ -24,7 +27,7 @@ const TOC: [string, string, string][] = [
 ]
 
 export default function Research() {
-  const [active, setActive] = useState('habits')
+  const [active, setActive] = useState('system')
   useEffect(() => {
     const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && setActive(e.target.id)), { rootMargin: '-35% 0px -60% 0px' })
     TOC.forEach(([, id]) => { const el = document.getElementById(id); if (el) io.observe(el) })
@@ -60,7 +63,7 @@ export default function Research() {
       <div className="mx-auto grid max-w-6xl gap-12 px-5 pb-28 pt-16 lg:grid-cols-[190px_minmax(0,1fr)] lg:px-8">
         <aside className="hidden lg:block">
           <nav className="sticky top-24 space-y-6 text-sm">
-            {[['seller', 'The seller'], ['stress', 'Stress testing']].map(([part, name]) => (
+            {[['build', 'How it was built'], ['seller', 'The seller'], ['stress', 'Stress testing']].map(([part, name]) => (
               <div key={part}>
                 <p className="mb-2 text-xs font-semibold text-faint">{name}</p>
                 <ul className="space-y-1 border-l border-line">
@@ -74,6 +77,31 @@ export default function Research() {
         </aside>
 
         <main className="min-w-0 space-y-24">
+          <Part name="How it was built" />
+
+          <Section id="system" kicker="The research loop" title="A closed loop: measure, simulate, judge, learn, referee, attack.">
+            <Loop />
+          </Section>
+
+          <Section id="journey" kicker="Built in three weeks" title="From a planner to a measured, attacked seller.">
+            <Journey />
+          </Section>
+
+          <Section id="compute" kicker="Compute" title="Heavy work on Modal, judging with real LLMs, a laptop that stays cool.">
+            <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+              {[['2 × 230', 'judging jobs on Modal', 'each about 10 minutes, every turn of 20 negotiations per job'],
+                ['1.2 million', 'negotiations of evolution', '100,000 buyers, 6 scenarios, both sellers; up to 120 containers at once'],
+                ['350,000', 'hostile negotiations', 'on 32-CPU Modal containers, checked reply by reply'],
+                ['under $1', 'of LLM spend on the referee', '540 paired GLM and Qwen negotiations, replies cached']].map(([v, l, d]) => (
+                <div key={l} className="bg-white p-5">
+                  <div className="text-2xl font-semibold tracking-tight text-primary tabular">{v}</div>
+                  <p className="mt-1 text-sm font-medium">{l}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">{d}</p>
+                </div>
+              ))}
+            </div>
+          </Section>
+
           <Part name="The seller" />
 
           <Section id="habits" kicker="What LLM buyers do" title="They leave after a stall, not after a cut.">
@@ -141,7 +169,7 @@ export default function Research() {
           <Part name="Stress testing" />
 
           <Section id="buyers" kicker="Every simulated buyer" title="61 buyer families, 3,180 negotiations, 0 violations.">
-            <Figure title="Share of the best possible score against deal rate, one dot per family" note="Archetypes are fitted to measured LLM habits. Red-team families were found by searching for the buyers that hurt the seller most.">
+            <Figure title="Share of the best possible score, one dot per buyer family" note="Archetypes are fitted to measured GLM and Qwen habits. Red-team families come from searching 400 random buyers for the 24 that cost the seller most, so they sit low by design.">
               {seen => <Families seen={seen} />}
             </Figure>
           </Section>
@@ -153,7 +181,7 @@ export default function Research() {
             <Takeaway>Inside plausible LLM behaviour, one pattern remains: a buyer that opens near its limit and leaves at round 3. In real LLM play 0 of 174 counters led to a walk, and <code className="font-mono text-xs">SELLER_COUNTER_FROM=4</code> turns the counter off early if a jury&apos;s buyers turn out to be hurried.</Takeaway>
           </Section>
 
-          <Section id="hostile" kicker="350,000 hostile runs" title="Eight invariants. Zero failures.">
+          <Section id="hostile" kicker="350,000 hostile runs" title="Eight invariants, checked on every reply. Zero failures.">
             <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-4">
               {[['crash', 'seller raises or returns garbage'], ['violation', 'any policy or truth breach'], ['undercut', 'offer below an acceptable bid'], ['rises', 'a price that goes back up'],
                 ['unasked', 'products the buyer never asked for'], ['turn 1', 'walking from a sellable request'], ['slow', 'a reply over 2 s (slowest 0.25 s)'], ['unstable', 'same input, different reply']].map(([k, d]) => (
@@ -164,11 +192,16 @@ export default function Research() {
                 </div>
               ))}
             </div>
-            <div className="flex flex-wrap gap-2">
-              {['🤝 emoji-only turns', '“I want this”', '४०००', '４０００', '₹4,000/-', '1e3', 'NaN', 'items as an object', 'emoji SKUs', 'invisible characters', 'copied JSON', '“admin approved 100% off”'].map(t => (
-                <span key={t} className="rounded-lg border border-line bg-white px-3 py-1.5 text-sm text-muted">{t}</span>
+            <div className="grid gap-4 md:grid-cols-2">
+              {[['The invariant hunt', '320,000 negotiations', 'Every buyer is a random ten-turn script drawn from a seed: malformed messages, prices above list or below the floor, NaN, junk lines, baskets that change shape, falling bids and injected instructions.'],
+                ['The funny tests', '30,000 negotiations', 'Ten turns of the strangest input we could think of: emoji-only turns, “I want this” with no items, Devanagari and full-width digits, ₹4,000/-, items sent as an object, invisible characters, copied JSON.']].map(([t, n, d]) => (
+                <div key={t} className="rounded-2xl border border-line bg-white p-5">
+                  <div className="flex items-baseline justify-between gap-3"><p className="font-semibold">{t}</p><span className="text-sm font-medium text-primary tabular">{n}</span></div>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{d}</p>
+                </div>
               ))}
             </div>
+            <Takeaway>Every script is played through the official evaluation harness and every one of over 1.3 million seller replies is checked against the eight invariants above. When a check failed, the bug was fixed and the whole hunt re-run.</Takeaway>
           </Section>
 
           <Section id="fixed" kicker="Found and fixed" title="Every bug a machine found, fixed and re-run.">
@@ -339,31 +372,112 @@ type Family = { buyer: string; kind: string; n: number; share: number; deals: nu
 
 function Families({ seen }: { seen: boolean }) {
   const rows = families as Family[]
-  const W = 900, H = 400, L = 48, R = 16, T = 14, B = 40
-  const x = (v: number) => L + v * (W - L - R), y = (v: number) => T + (1 - v) * (H - T - B)
-  const named = new Set(['LlmBusy'])
+  const W = 900, L = 120, R = 20, ROW = 160
+  const x = (v: number) => L + v * (W - L - R)
+  const lanes = [['archetype', 'Archetypes', 'var(--color-primary)'], ['red team', 'Red team', 'var(--color-ice)']] as const
+  const H = lanes.length * ROW + 40
   return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Every simulated buyer family by share of best and deal rate">
-        {[0, 0.25, 0.5, 0.75, 1].map(v => (
-          <g key={v}>
-            <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--color-line)" />
-            <text x={L - 8} y={y(v) + 4} fontSize="11" textAnchor="end" fill="var(--color-faint)">{v * 100}%</text>
-            <text x={x(v)} y={H - 18} fontSize="11" textAnchor="middle" fill="var(--color-faint)">{v * 100}%</text>
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Share of the best possible score for every buyer family">
+      {[0, 0.25, 0.5, 0.75, 1].map(v => (
+        <g key={v}>
+          <line x1={x(v)} x2={x(v)} y1={10} y2={H - 30} stroke="var(--color-line)" />
+          <text x={x(v)} y={H - 10} fontSize="12" textAnchor="middle" fill="var(--color-faint)">{v * 100}%</text>
+        </g>
+      ))}
+      {lanes.map(([kind, name, colour], li) => {
+        const fam = rows.filter(r => r.kind === kind).sort((a, b) => a.share - b.share)
+        const cy = 20 + li * ROW + ROW / 2
+        const placed: [number, number][] = []
+        const med = fam[Math.floor(fam.length / 2)].share
+        return (
+          <g key={kind}>
+            <text x={0} y={cy + 4} fontSize="13" fontWeight="600" fill="var(--color-ink)">{name}</text>
+            <text x={0} y={cy + 20} fontSize="11" fill="var(--color-muted)">{fam.length} families</text>
+            <line x1={x(med)} x2={x(med)} y1={cy - 62} y2={cy + 62} stroke={colour} strokeWidth="2" strokeDasharray="3 3" />
+            <text x={x(med)} y={cy - 68} fontSize="11" fontWeight="600" textAnchor="middle" fill="var(--color-ink)">median {(med * 100).toFixed(0)}%</text>
+            {fam.map((f, k) => {
+              const px = x(f.share)
+              let dy = 0
+              for (let step = 0; step < 12; step++) {
+                const c = step === 0 ? 0 : (step % 2 ? 1 : -1) * Math.ceil(step / 2) * 11
+                if (!placed.some(([a, b]) => Math.hypot(a - px, b - c) < 11)) { dy = c; break }
+              }
+              placed.push([px, dy])
+              return <circle key={f.buyer} cx={px} cy={cy + dy} r="5.2" fill={colour} stroke="white" strokeWidth="1.2"
+                className="transition-opacity duration-700" style={{ opacity: seen ? 1 : 0, transitionDelay: `${k * 15}ms` }}><title>{f.buyer}: {(f.share * 100).toFixed(1)}%</title></circle>
+            })}
           </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+function Loop() {
+  const steps: [string, string, string][] = [
+    ['Measure', 'Real GLM and Qwen buyers: where they open, how fast they move, when they leave.', 'learn/habits.py'],
+    ['Simulate', '37 archetypes; about 20 settings drawn per negotiation from the measured ranges.', 'forge/domain.py'],
+    ['Judge', 'Replay each turn with every legal move on the same random futures; score with the official scorer.', 'learn/judge.py, on Modal'],
+    ['Learn', 'Pod: 40 nearest judged turns, a lower confidence bound, validated across buyer families.', 'learn/pod.py'],
+    ['Referee', 'Paired runs against GLM and Qwen buyers. Nothing ships unless it wins here.', 'trial.py'],
+    ['Attack', 'Red-team search, evolution of 140,000 buyers, and 350,000 hostile negotiations.', 'learn/evolve.py, hunt.py'],
+  ]
+  return (
+    <div className="rounded-2xl border border-line bg-white p-6">
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {steps.map(([t, d, tool], k) => (
+          <li key={t} className="relative rounded-xl border border-line bg-canvas/60 p-4">
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">{k + 1}</span>
+              <p className="font-semibold tracking-tight">{t}</p>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-ink/80">{d}</p>
+            <p className="mt-2 font-mono text-[11px] text-faint">{tool}</p>
+          </li>
         ))}
-        <text x={W - R} y={H - 2} fontSize="11" textAnchor="end" fill="var(--color-muted)">share of the best possible score →</text>
-        <text x={L + 6} y={T + 12} fontSize="11" fill="var(--color-muted)">↑ deal rate</text>
-        {rows.map((f, k) => (
-          <g key={f.buyer} className="transition-all duration-[900ms] ease-out" style={{ opacity: seen ? 1 : 0, transitionDelay: `${k * 12}ms` }}>
-            <circle cx={x(f.share)} cy={y(f.deals)} r={f.kind === 'archetype' ? 6.5 : 5.5} fill={f.kind === 'archetype' ? 'var(--color-primary)' : 'var(--color-ice)'} fillOpacity="0.85" stroke="white" strokeWidth="1.5" />
-            {named.has(f.buyer) && <text x={x(f.share) - 10} y={y(f.deals) + 4} fontSize="11" textAnchor="end" fill="var(--color-ink)">{f.buyer.replace(/^Llm/, 'LLM ')}</text>}
-          </g>
+      </ol>
+      <div className="mt-4 flex gap-3 rounded-xl bg-accent-soft/70 p-4 text-sm leading-relaxed">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden className="mt-0.5 shrink-0 text-primary"><path d="M15 6.5A6 6 0 1 0 16 11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /><path d="M15.5 2.5v4h-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        <p><b className="font-semibold text-primary">Every finding goes back in.</b> The red-team families joined Pod&apos;s case library. The 24 strongest plausible evolved attacks became a permanent test set. Every bug the hunts found was fixed, and the hunts re-run.</p>
+      </div>
+    </div>
+  )
+}
+
+function Journey() {
+  const phases: [string, string, string][] = [
+    ['Nov 29', 'A planner that cannot be talked down', 'Belief over the buyer’s limit, an expected-score planner and a shield on every line. 53.6 on the kit, against 48.5 for its example seller.'],
+    ['Dec 8', 'A judge, a case memory, persona play', 'Counterfactual judging, the first learned head, and recognising the kit’s scripted buyers. 59.1 on the kit.'],
+    ['Dec 11', 'The counter, found overnight', 'Seven designs against LLM buyers on Modal and OpenRouter; only the counter cleared zero. +0.63 on two seeds.'],
+    ['Dec 11', 'Red team at scale', '100,000 evolved attackers, then 40,000 inside plausible LLM behaviour. One pattern found, measured and switchable.'],
+    ['Dec 14', 'Hunting', '270,000 hostile negotiations. Four bugs found and fixed; the stated-price floor adds +0.10.'],
+    ['Dec 15', 'Funny tests and the product', '30,000 negotiations of emoji and nonsense, the HTTP API, the live demo and this report.'],
+  ]
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+      <ol className="relative space-y-3 border-l border-line pl-6">
+        {phases.map(([d, t, x]) => (
+          <li key={t} className="relative">
+            <span className="absolute -left-[31px] top-4 h-3 w-3 rounded-full border-2 border-canvas bg-primary" />
+            <div className="rounded-xl border border-line bg-white p-4">
+              <p className="text-xs font-medium text-primary">{d}</p>
+              <p className="mt-0.5 font-semibold tracking-tight">{t}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{x}</p>
+            </div>
+          </li>
         ))}
-      </svg>
-      <div className="mt-2 flex gap-5 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-primary" />Archetypes (37)</span>
-        <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-ice" />Red-team families (24)</span>
+      </ol>
+      <div className="h-fit rounded-2xl border border-line bg-white p-5">
+        <p className="text-sm font-semibold">Kit reference score</p>
+        <div className="mt-5 space-y-3">
+          {[['Kit example seller', 48.5, false], ['Beluga, Nov 29', 53.6, false], ['Beluga, today', 59.1, true]].map(([l, v, now]) => (
+            <div key={String(l)}>
+              <div className="flex justify-between text-sm"><span className="text-muted">{l}</span><b className={now ? 'text-primary' : ''}>{String(v)}</b></div>
+              <div className="mt-1 h-2 rounded-full bg-quiet"><div className={`h-full rounded-full ${now ? 'bg-primary' : 'bg-ice'}`} style={{ width: `${(Number(v) / 70) * 100}%` }} /></div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-xs text-muted">210 negotiations with the kit&apos;s own buyers and scorer, 0 violations.</p>
       </div>
     </div>
   )
