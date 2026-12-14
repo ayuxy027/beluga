@@ -6,7 +6,7 @@
 export const SOURCE = '/beluga-engraving.png'
 
 type P = [number, number]
-const SPINE: P[] = [[0.02, 0.6], [0.13, 0.635], [0.28, 0.7], [0.44, 0.735], [0.6, 0.715], [0.72, 0.62], [0.8, 0.46], [0.845, 0.29], [0.86, 0.17], [0.862, 0.1]]
+const SPINE: P[] = [[0.02, 0.655], [0.13, 0.685], [0.28, 0.745], [0.44, 0.775], [0.6, 0.75], [0.72, 0.65], [0.8, 0.48], [0.845, 0.3], [0.86, 0.17], [0.862, 0.1]]
 const BODY = 0.925 // share of the engraving used for the body; the edge-on flukes beyond it are replaced
 
 export type Source = { w: number; h: number; lum: Float32Array; top: Float32Array; bot: Float32Array; mid: Float32Array }
@@ -52,7 +52,7 @@ function catmull(pts: P[], n: number): P[] {
 export type Model = { cols: number; rows: number; x: Int16Array; y: Int16Array; t: Float32Array; seed: Float32Array }
 
 // Dots of the whale on a cols × rows grid covering w × h pixels, stable (dithered once).
-export function buildWhale(src: Source, cols: number, rows: number, w: number, h: number, girth = 1.25): Model {
+export function buildWhale(src: Source, cols: number, rows: number, w: number, h: number, girth = 1.12): Model {
   const spine = catmull(SPINE.map(([x, y]) => [x * w, y * h] as P), 48)
   const len = [0]
   for (let k = 1; k < spine.length; k++) len.push(len[k - 1] + Math.hypot(spine[k][0] - spine[k - 1][0], spine[k][1] - spine[k - 1][1]))

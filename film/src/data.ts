@@ -32,7 +32,7 @@ export const GAINS = [
   { run: 'Run 3', gain: 0.57, lo: 0.38, hi: 0.78 },
 ]
 export const SHARES = [
-  ['Run 1 · GLM', 0.941], ['Run 1 · Qwen', 0.906], ['Run 2 · GLM', 0.914],
-  ['Run 2 · Qwen', 0.868], ['Run 3 · GLM', 0.899], ['Run 3 · Qwen', 0.888],
+  ['Run 1, GLM', 0.941], ['Run 1, Qwen', 0.906], ['Run 2, GLM', 0.914],
+  ['Run 2, Qwen', 0.868], ['Run 3, GLM', 0.899], ['Run 3, Qwen', 0.888],
 ] as const
 export const EVOLVE = [16.27, 25.61, 23.5, 38.52, 37.66, 40.55, 40.54, 49.62]

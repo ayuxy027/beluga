@@ -35,18 +35,24 @@ export default function Page() {
       .catch(() => setOffline(true))
   }, [])
 
-  const head = "The seller AI buyers can't talk down.".split(' ')
+  const head = 'The AI seller that never gets talked down.'.split(' ')
 
   return (
     <div>
       <nav className="sticky top-0 z-20 bg-canvas/70 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 lg:px-8">
           <a href="#top" className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.03em]"><Logo /> beluga</a>
-          <div className="flex items-center gap-1 text-sm text-muted">
-            {[['#results', 'Results'], ['#demo', 'Demo'], ['#how', 'How it decides'], ['/research', 'Research']].map(([h, l]) => (
-              <a key={h} href={h} className="hidden rounded-full px-3 py-1.5 transition hover:text-ink sm:block">{l}</a>
+          <div className="hidden items-center gap-1 rounded-full border border-line/80 bg-white/60 p-1 text-sm text-muted md:flex">
+            {[['#film', 'Film'], ['#results', 'Results'], ['#demo', 'Demo'], ['#how', 'How it decides'], ['/research', 'Research']].map(([h, l]) => (
+              <a key={h} href={h} className="rounded-full px-3.5 py-1.5 transition hover:bg-canvas hover:text-ink">{l}</a>
             ))}
-            <a href="#demo" className="btn-primary ml-2 inline-flex items-center">Try it</a>
+          </div>
+          <div className="flex items-center gap-2">
+            <a href="https://github.com/ayuxy027/beluga" className="btn inline-flex items-center gap-2" aria-label="Source on GitHub">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden fill="currentColor"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>
+              GitHub
+            </a>
+            <a href="#demo" className="btn-primary inline-flex items-center">Try it</a>
           </div>
         </div>
       </nav>
@@ -59,8 +65,10 @@ export default function Page() {
             {head.map((w, k) => <span key={k}><span className="rise inline-block" style={{ '--d': `${60 + k * 45}ms` } as React.CSSProperties}>{w}</span>{k < head.length - 1 ? ' ' : ''}</span>)}
           </h1>
           <p className="rise mt-7 max-w-xl text-[clamp(1.15rem,0.9rem+0.6vw,1.45rem)] font-medium leading-snug tracking-[-0.015em] text-ink" style={{ '--d': '420ms' } as React.CSSProperties}>
-            Beluga reads every bid, ignores every bluff, and closes near the most each AI buyer will really pay.
-            <span className="text-muted"> Tested on 350,000 hostile negotiations with zero violations.</span>
+            Negotiates with AI shopping agents, sees through every bluff, and closes near the most each buyer will really pay.
+          </p>
+          <p className="rise mt-3 max-w-xl text-[15px] text-muted" style={{ '--d': '470ms' } as React.CSSProperties}>
+            A drop-in seller agent for stores that sell to AI buyers. One HTTP endpoint, plain JSON bids, about a millisecond a turn.
           </p>
           <div className="rise mt-8 flex flex-wrap gap-3" style={{ '--d': '520ms' } as React.CSSProperties}>
             <a href="#demo" onClick={() => setMode('watch')} className="btn-primary inline-flex items-center">Watch it negotiate</a>
@@ -79,6 +87,12 @@ export default function Page() {
             </div>
           ))}
         </dl>
+      </section>
+
+      <section id="film" className="mx-auto max-w-6xl px-5 pt-20 lg:px-8">
+        <h2 className="max-w-3xl text-[clamp(1.9rem,1.3rem+2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.035em]">One real negotiation, in sixty seconds.</h2>
+        <p className="mt-4 mb-8 max-w-2xl text-muted">A GLM buyer bluffs about competitors and a manager&apos;s cap. Beluga ignores the words, counters once, and closes at ₹626 against a hidden limit of ₹636.</p>
+        <video className="w-full rounded-[28px] border border-line bg-white" src="/film/beluga.mp4" poster="/film/beluga-poster.jpg" autoPlay muted loop playsInline preload="metadata" />
       </section>
 
       <Section id="results" title="Measured where it counts: against real LLM buyers."

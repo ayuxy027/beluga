@@ -166,7 +166,7 @@ function Why({ msg, round }: { msg?: (typeof MSGS)[number]; round: number }) {
 
 function Outcome({ show }: { show: number }) {
   return (
-    <AbsoluteFill style={{ opacity: show, background: `rgba(247,247,244,${0.9 * show})`, alignItems: 'center', justifyContent: 'center' }}>
+    <AbsoluteFill style={{ opacity: show, background: `rgba(247,247,244,${0.97 * show})`, alignItems: 'center', justifyContent: 'center' }}>
       <div style={{ transform: `scale(${0.94 + 0.06 * show})`, textAlign: 'center' }}>
         <Eyebrow>Deal with a real GLM buyer, round 4</Eyebrow>
         <div style={{ fontSize: 190, fontWeight: 600, letterSpacing: '-0.06em', lineHeight: 1, marginTop: 18 }}>₹626</div>
@@ -187,7 +187,7 @@ function Inject() {
   const rows = [20, 70, 120]
   return (
     <Scene dur={SCENES.inject}>
-      <Camera keys={[[0, 960, 540, 1], [150, 960, 540, 1], [175, 900, 590, 1.45], [225, 900, 590, 1.45], [240, 960, 540, 1.1]]}>
+      <Camera keys={[[0, 960, 540, 1], [150, 960, 540, 1], [175, 840, 590, 1.3], [225, 840, 590, 1.3], [240, 960, 540, 1.1]]}>
         <div style={{ position: 'absolute', left: 150, top: 110 }}>
           <Eyebrow>Prompt injection</Eyebrow>
           <Words text="Same bid. Same price. Whatever it says." start={0} size={76} style={{ marginTop: 18 }} />
