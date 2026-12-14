@@ -48,7 +48,7 @@ export default function Page() {
         </dl>
       </section>
 
-      <Section id="film" title="One real negotiation, in sixty seconds." lede="A GLM buyer bluffs about competitors and a manager's cap. Beluga ignores the words, counters once, and closes at ₹626 against a hidden limit of ₹636.">
+      <Section id="film" title="See it run." lede="The live demo, recorded: a bench across four kinds of LLM buyer, every move explained, and a prompt injection that changes nothing.">
         <video className="w-full rounded-3xl border border-line bg-white" src="/film/beluga.mp4" poster="/film/beluga-poster.jpg" muted loop playsInline controls preload="metadata" />
       </Section>
 
