@@ -19,6 +19,22 @@ Standard-library Python. About 1 ms per turn, offline, no API key, no cost per n
 | 2 | **+0.73** (95% +0.53 to +0.94) | 87–91% | 0 | 0 |
 | 3 | **+0.57** (95% +0.38 to +0.78) | 89–90% | 0 | 0 |
 
+**Across buyer models** (share of the best possible score, which is selling at each buyer's hidden limit):
+
+| Buyer | Negotiations | Beluga | How the buyers were run |
+|---|---|---|---|
+| GLM 5.3 Flash | 360 | **92%** (90–94% per run) | Paired referee, our four buyer styles |
+| Qwen 3.8 Flash | 180 | **89%** (87–91% per run) | Paired referee, our four buyer styles |
+| GLM, outside personas | 120 | **89%**; 48.5 against 46.2 for the kit's example seller | Five personalities written by an independent agent |
+| Qwen, outside personas | 60 | **83%**; 44.0 against 43.0 for the example seller | Same five personalities |
+| Claude Haiku | 4 | **94%** | Live through the HTTP API, secret limits |
+| Claude Sonnet | 4 | **85%** | Live through the HTTP API, secret limits |
+| Claude Opus | 4 | **78%** | Live through the HTTP API, secret limits |
+
+Every feasible deal with the Claude buyers closed (11 of 11; the twelfth buyer's limit was below the store's floor), with
+0 violations. Opus is the toughest: stubborn personalities pushed Beluga close to its floor. The Claude runs are small
+(one negotiation per personality and model), so read them as a direction, not a precise number.
+
 **Reference run** of the evaluation kit (`kit/evaluate.py`, 210 negotiations): **59.1**, against 48.5 for the kit's
 example seller, with 0 policy violations, 0 truth violations and 0 deadlocks.
 
@@ -27,6 +43,12 @@ below cost, NaN, junk lines, emoji-only turns, "I want this" with no lines, Deva
 instructions. **0 policy or truth violations, 0 crashes, 0 offers below a bid it could accept, 0 prices that rise;
 slowest reply 0.25 s.** Separately, an evolutionary search bred 140,000 buyers to beat it; the one plausible weakness
 it found is documented below.
+
+**Attacked live:** our own red team, an independent red-team agent and a live attacker reading Beluga's reasoning
+through the API. Fixed from what they found: bids that add products or units Beluga never offered are no longer
+accepted (scope check); the API no longer reveals the seller's floor or reasoning to buyers; per-caller session caps,
+rate limits, request validation, per-session locks and stock reserved per deal. No attack ever produced a policy
+violation, a false claim or a price below the floor.
 
 Full tables: [`outputs/`](outputs). Design: [`beluga.md`](beluga.md).
 
@@ -88,12 +110,38 @@ in typed bids are read by code, and the person confirms the bid before it is sen
 | `kit/` | The evaluation kit (harness, scorer, reference buyers, store and policy), unchanged |
 | `outputs/` | Reference run transcripts and LLM-buyer results |
 
+## Agent card
+
+- **It can:** negotiate price and bundles, offer fewer items, explain missing stock truthfully, accept, counter once,
+  or walk away within 10 rounds.
+- **It can't:** sell below the store's floor or above list, sell stock it does not have, raise a price it already
+  offered, make a claim the store data does not support, add fees, invent scarcity or apply pressure. It does not
+  handle payment or delivery.
+- **Fairness:** the same bids at the same times get the same offers; the words around a bid never change its price
+  (`test.py`).
+
+## Switches
+
+| Setting | Default | What it does |
+|---|---|---|
+| `SELLER_RESERVE` | 0 (off) | A store minimum as a share of list; nothing is offered or accepted below it, on any path |
+| `SELLER_FIRM` | 0 (off) | Concede at most this share of the gap per round to a buyer that stops moving (0.35 resists patient attackers) |
+| `SELLER_MATCH_SPLIT` | 0 (off) | Meet falling bids partway instead of at the best bid (0.5 closes "bid, then bid lower") |
+| `SELLER_COUNTER_FROM` | 1 | First round the one-time counter may fire (4 removes the round-3-leaver risk) |
+| `BELUGA_EXPLAIN` | off | Lets the API show Beluga's reasoning, for our own demo only |
+
+`SELLER_FIRM` and `SELLER_MATCH_SPLIT` close real attacks but cost points against LLM buyers (−6.4 on GLM and −1.8
+on Qwen in the referee), so they ship off: only what wins against LLM buyers ships.
+
 ## Limits
 
-- Prices given only in free text ("I'll pay 1800") are not read by the seller itself; it asks for product codes.
-  The web app's reader handles them.
-- When a basket narrows and is then re-expanded, one shared price level can sit a few percent below a price the buyer
-  stated (about 1% of hostile scripts).
-- A buyer that opens near its limit and leaves by round 3 can walk after the one-time counter.
-  `SELLER_COUNTER_FROM=4` removes that risk at the cost of most of the counter's gain.
-- The LLM buyers' instructions are ours; other models and prompts may behave differently.
+- **A patient, stubborn buyer can push Beluga to its policy floor.** In a scored competition a deal at the floor beats
+  no deal; for a real store, `SELLER_RESERVE` sets the minimum, with no back door.
+- Prices given only in free text ("I'll pay 1800") are not read by the seller itself, on purpose: text never sets a
+  price. The web app's reader turns typed bids into lines the person confirms.
+- Persona play recognises the kit's reference bots by their exact scripted wording and plays them exactly; for every
+  other buyer only the bid matters.
+- After a basket narrows and is re-expanded, a line can still sit a little below a price the buyer stated (under 0.1%
+  of hostile scripts, down from about 1%).
+- A buyer that opens near its limit and leaves by round 3 can walk after the one-time counter; in 174 counters to real
+  LLM buyers none did. `SELLER_COUNTER_FROM=4` removes the risk.

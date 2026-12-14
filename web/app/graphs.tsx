@@ -21,6 +21,17 @@ export const EVOLVE = {
   mean: [16.27, 25.61, 23.5, 38.52, 37.66, 40.55, 40.54, 49.62],
   p90: [31.88, 41.72, 46.58, 62.12, 60.41, 72.13, 69.07, 77.3],
 }
+// Share of the best possible score against each buyer model (README, "Across buyer models").
+const MODELS: [string, string, number, number][] = [
+  ['GLM 5.3 Flash', 'paired referee', 360, 0.918],
+  ['Qwen 3.8 Flash', 'paired referee', 180, 0.887],
+  ['GLM', 'outside personas', 120, 0.888],
+  ['Qwen', 'outside personas', 60, 0.83],
+  ['Claude Haiku', 'live API', 4, 0.94],
+  ['Claude Sonnet', 'live API', 4, 0.85],
+  ['Claude Opus', 'live API', 4, 0.78],
+]
+
 const BUYERS = [
   { name: 'Cooperative', score: 76.4 },
   { name: 'Hard bargainer', score: 52.2 },
@@ -73,6 +84,12 @@ export function Graphs() {
         note="The evaluation kit's own buyers and scorer. Overall 59.1 against 48.5 for the kit's example seller, 0 policy or truth violations, 0 deadlocks.">
         {seen => <BuyerChart seen={seen} />}
       </Panel>
+      <div className="md:col-span-2">
+        <Panel k="Across buyer models" title="Share of the best possible score, by the model playing the buyer"
+          note="Paired referee: our four buyer styles. Outside personas: five personalities written by an independent agent. Claude: live through the HTTP API with secret limits; small samples, every feasible deal closed. 0 violations everywhere.">
+          {seen => <ModelBars seen={seen} />}
+        </Panel>
+      </div>
     </div>
   )
 }
@@ -195,5 +212,22 @@ function BuyerChart({ seen }: { seen: boolean }) {
       <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t-2 border-dotted border-muted" />Kit example seller 48.5</span>
     </div>
     </>
+  )
+}
+
+function ModelBars({ seen }: { seen: boolean }) {
+  return (
+    <div className="space-y-2.5">
+      {MODELS.map(([name, how, n, share], k) => (
+        <div key={name + how} className="grid grid-cols-[minmax(0,280px)_1fr_64px] items-center gap-4 text-sm">
+          <span className="truncate"><b className="font-medium">{name}</b> <span className="text-faint">{how}, {n}</span></span>
+          <div className="h-6 overflow-hidden rounded-md bg-quiet">
+            <div className={`h-full rounded-md ${name.startsWith('Claude') ? 'bg-ice' : 'bg-primary'} ${ease}`}
+              style={{ width: seen ? `${share * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
+          </div>
+          <span className="text-right font-semibold tabular">{Math.round(share * 100)}%</span>
+        </div>
+      ))}
+    </div>
   )
 }

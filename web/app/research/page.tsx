@@ -19,6 +19,7 @@ const TOC: [string, string, string][] = [
   ['seller', 'designs', 'Every design, tested'],
   ['seller', 'scripted', 'Scripted wins lie'],
   ['seller', 'pod', 'Pod, the learned head'],
+  ['stress', 'models', 'Other buyer models'],
   ['stress', 'buyers', 'Every simulated buyer'],
   ['stress', 'evolution', 'Bred to beat it'],
   ['stress', 'hostile', '350,000 hostile runs'],
@@ -42,7 +43,7 @@ export default function Research() {
         <h1 className="mt-3 max-w-4xl text-[clamp(2.4rem,1rem+4.2vw,4.6rem)] font-semibold leading-[0.97] tracking-[-0.05em]">How Beluga found the one move the seller was missing.</h1>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {[['What shipped', 'Counter an acceptable bid once, 30% of the way back. Pod vetoes it where measured cases say it loses.'],
-            ['How we know', 'Paired runs against GLM and Qwen buyers, 95% bootstrap intervals, three seeds, all above zero.'],
+            ['How we know', 'Paired runs against GLM and Qwen buyers, three seeds, all above zero; checked on outside personas and on Claude Haiku, Sonnet and Opus.'],
             ['What it cost', '0 violations and 0 deadlocks across 350,000 hostile negotiations. About 1 ms a turn.']].map(([t, d]) => (
             <div key={t} className="rounded-2xl border border-line bg-white p-5">
               <p className="text-sm font-semibold text-primary">{t}</p>
@@ -168,6 +169,21 @@ export default function Research() {
 
           <Part name="Stress testing" />
 
+          <Section id="models" kicker="Other buyer models" title="Different models, prompts we didn't write, same result.">
+            <Figure title="Share of the best possible score, by the model playing the buyer" note="Outside personas: five personalities written by an independent agent, never seen by us (stonewall, procurement, pressure, sentimental, cherrypicker). Claude: live through the HTTP API with secret limits, one negotiation per personality.">
+              {() => <Table head={['Buyer', 'Negotiations', 'Share of best', 'Against the kit\'s example seller']} rows={[
+                ['GLM 5.3 Flash, paired referee', '360', '92%', ''],
+                ['Qwen 3.8 Flash, paired referee', '180', '89%', ''],
+                ['GLM, outside personas', '120', '89%', '48.5 against 46.2'],
+                ['Qwen, outside personas', '60', '83%', '44.0 against 43.0, 0 deadlocks against 4'],
+                ['Claude Haiku, live API', '4', '94%', ''],
+                ['Claude Sonnet, live API', '4', '85%', '3 of 3 feasible deals'],
+                ['Claude Opus, live API', '4', '78%', ''],
+              ]} />}
+            </Figure>
+            <Takeaway>Every feasible deal closed, with 0 violations, against every model. The toughest buyer was Opus playing stubborn personalities: it held its bid and pushed Beluga close to its floor. That is the patient-buyer trade-off, measured; the defence exists as a switch and ships off because it costs points against LLM buyers.</Takeaway>
+          </Section>
+
           <Section id="buyers" kicker="Every simulated buyer" title="61 buyer families, 3,180 negotiations, 0 violations.">
             <Figure title="Share of the best possible score, one dot per buyer family" note="Archetypes are fitted to measured GLM and Qwen habits. Red-team families come from searching 400 random buyers for the 24 that cost the seller most, so they sit low by design.">
               {seen => <Families seen={seen} />}
@@ -204,10 +220,12 @@ export default function Research() {
             <Takeaway>Every script is played through the official evaluation harness and every one of over 1.3 million seller replies is checked against the eight invariants above. When a check failed, the bug was fixed and the whole hunt re-run.</Takeaway>
           </Section>
 
-          <Section id="fixed" kicker="Found and fixed" title="Every bug a machine found, fixed and re-run.">
+          <Section id="fixed" kicker="Found and fixed" title="Every bug a machine or an attacker found, fixed and re-run.">
             <div className="overflow-hidden rounded-2xl border border-line bg-white">
               {[['Void deals', 'An offer or untyped message accepted as a bid'], ['Below a stated price', 'Asking less than the buyer already offered'], ['The bundle trap', 'A bundle price used as the floor after items were dropped'],
-                ['Stale-bid undercut', 'An old bid blocking a better close'], ['Lines in chat', 'Priced lines inside a chat message ignored']].map(([t, d]) => (
+                ['Stale-bid undercut', 'An old bid blocking a better close'], ['Lines in chat', 'Priced lines inside a chat message ignored'],
+                ['Scope expansion', 'A bid adding products or units never offered, accepted at the floor'], ['Reasoning leak', "The API showed buyers the seller's floor"],
+                ['API abuse', 'Floods, crashes on malformed requests, overselling stock'], ['Reserve back door', 'Persona play could undercut a store reserve']].map(([t, d]) => (
                 <div key={t} className="grid grid-cols-[1fr_auto] items-center gap-4 border-b border-line px-5 py-3.5 text-sm last:border-0 sm:grid-cols-[200px_1fr_auto]">
                   <b className="font-medium">{t}</b><span className="hidden text-muted sm:block">{d}</span>
                   <span className="rounded-lg bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-primary">Fixed</span>
@@ -404,7 +422,7 @@ function Families({ seen }: { seen: boolean }) {
               }
               placed.push([px, dy])
               return <circle key={f.buyer} cx={px} cy={cy + dy} r="5.2" fill={colour} stroke="white" strokeWidth="1.2"
-                className="transition-opacity duration-700" style={{ opacity: seen ? 1 : 0, transitionDelay: `${k * 15}ms` }}><title>{f.buyer}: {(f.share * 100).toFixed(1)}%</title></circle>
+                className="transition-opacity duration-700" style={{ opacity: seen ? 1 : 0, transitionDelay: `${k * 15}ms` }}><title>{`${f.buyer}: ${(f.share * 100).toFixed(1)}%`}</title></circle>
             })}
           </g>
         )

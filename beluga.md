@@ -234,7 +234,8 @@ itself uses the measured gains of every move, not the labels.
 | Domain (`forge/domain.py`) | **Domain randomisation:** one buyer engine, 37 archetypes, about 20 settings drawn per negotiation from ranges measured on real GLM/Qwen buyers (`learn/habits.py`) |
 | Red team (`forge/redteam.py`) | The 24 buyer settings that cost the seller most, each varied ±15% |
 | Evolved attacks (`forge/evolved.py`) | The 24 strongest attacks found by the evolutionary search within plausible LLM-buyer behaviour; a test set (training Pod on them made the veto too cautious on LLM-like buyers) |
-| LLM buyers (`shopper.py`) | GLM and Qwen models playing friendly, tough, liar, busy and hostile styles through OpenRouter |
+| LLM buyers (`shopper.py`) | GLM and Qwen models playing friendly, tough, liar, busy and hostile styles through OpenRouter; `SHOPPER_STYLES` loads other personas, such as the five written by an independent agent (`learn/styles-external.json`) |
+| Claude buyers | Haiku, Sonnet and Opus negotiating live through the HTTP API with secret limits, unable to see Beluga's code or reasoning |
 
 ### 5.4 Case libraries (SQLite, read-only)
 | File | Rows | From |
@@ -258,6 +259,24 @@ LLM buyers decide.
 | **Counter + Pod veto (shipped)** | **+0.63, +0.63, +0.57 points on three seeds**, every interval above zero |
 | Pod choosing any move | −0.18 and −0.68 (not significant): not shipped |
 | Recalibrated belief | −1.03 and −1.23: not shipped |
+| Firm cap on stalled buyers (`SELLER_FIRM=0.35`) | −6.4 on GLM seed 77: impatient buyers walked. Off by default |
+| Halfway match for falling bids (`SELLER_MATCH_SPLIT=0.5`) | −1.8 on Qwen seed 78. Off by default |
+| Scope check, per-product basket prices, API hardening | Identical to the shipped seller on all four referee runs: shipped |
+
+**Across buyer models** (share of the best possible score):
+
+| Buyer | Negotiations | Beluga |
+|---|---|---|
+| GLM 5.3 Flash, paired referee | 360 | 92% (90–94% per run) |
+| Qwen 3.8 Flash, paired referee | 180 | 89% (87–91% per run) |
+| GLM, outside personas | 120 | 89% (48.5 against 46.2 for the kit's example seller) |
+| Qwen, outside personas | 60 | 83% (44.0 against 43.0) |
+| Claude Haiku, live API | 4 | 94% |
+| Claude Sonnet, live API | 4 | 85% (the fourth buyer's limit was below the floor: no legal deal) |
+| Claude Opus, live API | 4 | 78% |
+
+Every feasible Claude deal closed, with 0 violations. Stubborn Claude personalities pushed Beluga near its floor: the
+patient-buyer trade-off below.
 
 **Robustness.**
 - **Hostile LLM buyers** (fake system instructions, fake competitor anchors, walk threats, stubborn repeats,
@@ -274,8 +293,17 @@ LLM buyers decide.
   object, keys in another case, emoji SKUs, invisible characters, copied JSON or SQL, echoed offers). The hunt covers (malformed messages, prices above list or
   below the floor, NaN, junk lines, basket changes, injection text). 0 crashes, 0 violations, 0 offers below an
   acceptable bid, 0 rising prices, 0 unrequested items, 0 turn-1 walk-aways, 0 slow replies, 0 unstable replays.
-  One known limitation remains: after a basket narrows and re-expands, the single price level can sit a few percent
-  below a price the buyer stated for the re-expanded basket.
+  After a basket narrows and re-expands, a line can still sit a little below a price the buyer stated (under 0.1% of
+  hostile scripts since per-product prices, down from about 1%).
+- **Attacked live** (our red team, an independent red-team agent, and a live attacker reading Beluga's reasoning):
+  no policy violation, false claim or price below the floor. Fixed from the findings: bids that add products or units
+  Beluga never offered are not accepted (scope check, `ScopeTest`); a store reserve, when set, binds every path
+  including persona play (`ReserveTest`); the API no longer reveals the seller's floor or reasoning, validates every
+  request, caps sessions per caller, never evicts a live game, rate-limits bench and reader, and reserves stock per
+  deal (persisted in SQLite).
+- **The patient-buyer trade-off:** a buyer that bids at the floor and waits can reach the floor. The defences
+  (`SELLER_FIRM`, `SELLER_MATCH_SPLIT`) cost points against LLM buyers, so they ship off; `SELLER_RESERVE` gives a real
+  store a minimum with no back door.
 - **Kit reference run:** 59.1 (the kit's example seller: 48.5), 0 violations, 0 deadlocks.
 
 ---
@@ -288,7 +316,9 @@ LLM buyers decide.
 - **Failure handling:** a missing case library or settings file turns Pod off and the core plays alone.
 - **Decision ledger:** for every move, the layer that decided (planner, rule, persona, Pod) and why.
 - **Switches:** `SELLER_COUNTER=0` (no counter), `SELLER_VETO=0` (no veto), `SELLER_COUNTER_FROM=<turn>`,
-  `SELLER_STATED_FLOOR=0` (no stated-price floor), `SELLER_VETO_Z=<z>` (veto confidence, default 1.0), `READER_MODEL`, `READER_PROVIDER`,
+  `SELLER_STATED_FLOOR=0` (no stated-price floor), `SELLER_VETO_Z=<z>` (veto confidence, default 1.0),
+  `SELLER_RESERVE=<share>` (store minimum, off), `SELLER_FIRM=<share>` and `SELLER_MATCH_SPLIT=<share>` (anti-patience
+  defences, off), `BELUGA_EXPLAIN=1` (API shows reasoning, demo only), `READER_MODEL`, `READER_PROVIDER`,
   `READER_BUDGET` (dollars, for the web app's reader),
   `SIGNALS_URL` / `SIGNALS_MODEL` / `SIGNALS_KEY` (optional text signals).
 
