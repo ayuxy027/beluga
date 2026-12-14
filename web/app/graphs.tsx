@@ -5,17 +5,17 @@ import type { ReactNode } from 'react'
 
 // All numbers are measured: outputs/referee.txt, outputs/results.txt, .cache/evolve/log.txt.
 const RUNS = [
-  { run: 'Run 1', model: 'GLM', beluga: 50.15, core: 49.32, best: 53.31 },
-  { run: 'Run 1', model: 'Qwen', beluga: 49.08, core: 48.56, best: 54.16 },
-  { run: 'Run 2', model: 'GLM', beluga: 58.18, core: 57.35, best: 63.67 },
-  { run: 'Run 2', model: 'Qwen', beluga: 52.74, core: 52.22, best: 60.76 },
-  { run: 'Run 3', model: 'GLM', beluga: 55.23, core: 54.58, best: 61.47 },
-  { run: 'Run 3', model: 'Qwen', beluga: 54.51, core: 54.10, best: 61.37 },
+  { run: 'Seed 77', model: 'GLM', beluga: 50.15, core: 49.32, best: 53.31 },
+  { run: 'Seed 77', model: 'Qwen', beluga: 49.08, core: 48.56, best: 54.16 },
+  { run: 'Seed 78', model: 'GLM', beluga: 58.18, core: 57.35, best: 63.67 },
+  { run: 'Seed 78', model: 'Qwen', beluga: 52.74, core: 52.22, best: 60.76 },
+  { run: 'Seed 79', model: 'GLM', beluga: 55.23, core: 54.58, best: 61.47 },
+  { run: 'Seed 79', model: 'Qwen', beluga: 54.51, core: 54.10, best: 61.37 },
 ]
 const GAINS = [
-  { run: 'Run 1', gain: 0.73, lo: 0.55, hi: 0.92 },
-  { run: 'Run 2', gain: 0.73, lo: 0.53, hi: 0.94 },
-  { run: 'Run 3', gain: 0.57, lo: 0.38, hi: 0.78 },
+  { run: 'Seed 77', gain: 0.73, lo: 0.55, hi: 0.92 },
+  { run: 'Seed 78', gain: 0.73, lo: 0.53, hi: 0.94 },
+  { run: 'Seed 79', gain: 0.57, lo: 0.38, hi: 0.78 },
 ]
 export const EVOLVE = {
   mean: [16.27, 25.61, 23.5, 38.52, 37.66, 40.55, 40.54, 49.62],
@@ -68,11 +68,11 @@ export const ease = 'transition-all duration-[1100ms] ease-[cubic-bezier(.2,.7,.
 export function Graphs() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Panel k="Against LLM buyers" title="Gain over the planner alone, with 95% intervals"
+      <Panel k="Paired LLM referee" title="Gain over the planner alone, with 95% intervals"
         note="Beluga and the planner face the same GLM and Qwen buyer setups (180 per run). Every interval sits above zero.">
         {seen => <GainChart seen={seen} />}
       </Panel>
-      <Panel k="Against LLM buyers" title="How close Beluga gets to the best possible score"
+      <Panel k="Against the best possible" title="Share of the best possible score, by seed and model"
         note="The best possible is the score of selling at each buyer's hidden limit. Beluga reaches 87–94% of it with 0 violations and 0 deadlocks.">
         {seen => <ShareChart seen={seen} />}
       </Panel>
@@ -80,7 +80,7 @@ export function Graphs() {
         note="30,000 random buyers, then 7 generations of 10,000 bred from those that cost the seller most. Mean loss climbs from 16.3 to 49.6 points; none of the 800 confirmed attacks behaves like a plausible LLM buyer.">
         {seen => <EvolveChart seen={seen} />}
       </Panel>
-      <Panel k="Reference run, 210 negotiations" title="Score by buyer type"
+      <Panel k="Reference run, 210 negotiations" title="Kit reference run, by buyer type"
         note="The evaluation kit's own buyers and scorer. Overall 59.1 against 48.5 for the kit's example seller, 0 policy or truth violations, 0 deadlocks.">
         {seen => <BuyerChart seen={seen} />}
       </Panel>
@@ -134,7 +134,7 @@ function ShareChart({ seen }: { seen: boolean }) {
             <span className="text-muted">{r.run}, {r.model}</span>
             <div className="relative h-6 overflow-hidden rounded-md bg-canvas">
               <div className={`absolute inset-y-0 left-0 rounded-md bg-primary ${ease}`} style={{ width: seen ? `${share * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
-              <div className={`absolute inset-y-0 w-px bg-ice ${ease}`} style={{ left: seen ? `${core * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
+              <div className={`absolute -inset-y-1 w-[3px] rounded-full bg-ink ${ease}`} style={{ left: seen ? `calc(${core * 100}% - 1.5px)` : '0%', transitionDelay: `${k * 90}ms` }} />
             </div>
             <span className="text-right font-semibold tabular">{(share * 100).toFixed(1)}%</span>
           </div>
@@ -142,7 +142,7 @@ function ShareChart({ seen }: { seen: boolean }) {
       })}
       <div className="flex gap-4 pt-1 text-[11px] text-muted">
         <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm bg-primary" />Beluga</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-px bg-ice" style={{ width: 2 }} />Planner alone</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-[3px] rounded-full bg-ink" />Planner alone</span>
         <span>Full bar = best possible</span>
       </div>
     </div>
@@ -173,8 +173,9 @@ export function EvolveChart({ seen }: { seen: boolean }) {
           <text x={x(g)} y={H - 8} fontSize="11" textAnchor="middle" fill="var(--color-muted)">{g === 0 ? 'random' : `gen ${g}`}</text>
         </g>
       ))}
+      <text x={L + 8} y={T + 12} fontSize="11" fill="var(--color-muted)">↑ points lost against the best possible</text>
       <text x={x(7) - 6} y={y(49.62) - 10} fontSize="13" fontWeight="600" textAnchor="end" fill="var(--color-ink)">49.6 mean</text>
-      <text x={x(7) - 6} y={y(77.3) - 8} fontSize="11" textAnchor="end" fill="var(--color-muted)">77.3 p90</text>
+      <text x={x(7) - 6} y={y(77.3) - 8} fontSize="11" textAnchor="end" fill="var(--color-muted)">90th percentile 77.3</text>
     </svg>
   )
 }
@@ -200,7 +201,7 @@ function BuyerChart({ seen }: { seen: boolean }) {
           <g key={b.name}>
             <rect x={cx - 42} width="84" rx="6" fill="var(--color-primary)" y={seen ? y(b.score) : y(0)} height={seen ? y(0) - y(b.score) : 0}
               className={ease} style={{ transitionDelay: `${k * 120}ms` }} />
-            <text x={cx} y={y(b.score) - 8} fontSize="13" fontWeight="600" textAnchor="middle" fill="var(--color-ink)"
+            <text x={cx} y={y(b.score) + 20} fontSize="13" fontWeight="600" textAnchor="middle" fill="white"
               className={ease} style={{ opacity: seen ? 1 : 0, transitionDelay: `${500 + k * 120}ms` }}>{b.score}</text>
             <text x={cx} y={H - 8} fontSize="11" textAnchor="middle" fill="var(--color-muted)">{b.name}</text>
           </g>
