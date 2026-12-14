@@ -26,7 +26,7 @@ def main():
             mount = value
     command = args[1:]
     image = modal.Image.debian_slim(python_version="3.11").pip_install("numpy").add_local_dir(
-        ROOT, "/root/beluga", ignore=["**/.git", "**/__pycache__", ".env", ".cache", "learn/cases.tmp", "learn/functionBeluga"])
+        ROOT, "/root/beluga", ignore=["**/.git", "**/__pycache__", ".env", ".cache", "learn/cases.tmp"])
     if mount:
         image = image.add_local_dir(mount, "/root/mount")
     app = modal.App("beluga-cloud")

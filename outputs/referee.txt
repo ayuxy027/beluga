@@ -1,0 +1,18 @@
+Beluga against LLM buyer agents (GLM 5.3 Flash: 120 setups per seed; Qwen 3.8 Flash: 60 setups per seed).
+Paired: Beluga and the core planner alone face the same buyer setups; 95% bootstrap intervals on the difference.
+Buyer instructions were written by us (friendly, tough, liar, busy).
+
+seed  model  Beluga    core    best  share of best  violations  deadlocks
+77    glm     50.15   49.32   53.31         94.1%           0          0
+77    qwen    49.08   48.56   54.16         90.6%           0          0
+78    glm     58.18   57.35   63.67         91.4%           0          0
+78    qwen    52.74   52.22   60.76         86.8%           0          0
+79    glm     55.23   54.58   61.47         89.9%           0          0
+79    qwen    54.51   54.10   61.37         88.8%           0          0
+
+Beluga minus core, pooled over 180 setups per seed:
+  seed 77: +0.73 (95% +0.55 to +0.92)
+  seed 78: +0.73 (95% +0.53 to +0.94)
+  seed 79: +0.57 (95% +0.38 to +0.78)
+
+Seeds 77 and 78: the shipped seller. Seed 79: before the stated-price floor (+0.10 on seeds 77-78).

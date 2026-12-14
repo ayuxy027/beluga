@@ -92,7 +92,7 @@ import modal
 
 app = modal.App("beluga-evolve")
 image = modal.Image.debian_slim(python_version="3.11").add_local_dir(
-    ROOT, "/root/beluga", ignore=["**/.git", "**/__pycache__", ".env", ".cache", "learn/functionBeluga", "learn/cases.tmp"])
+    ROOT, "/root/beluga", ignore=["**/.git", "**/__pycache__", ".env", ".cache", "learn/cases.tmp"])
 volume = modal.Volume.from_name("beluga-evolve", create_if_missing=True)
 
 

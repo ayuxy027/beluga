@@ -66,7 +66,7 @@ seller message  +  decision ledger entry (which layer decided, and why)
  Case libraries (SQLite, read-only): judged turns that Pod retrieves from.
  Signals (optional, off by default): a decision model reads the buyer's text; stored, never used to set a price.
  Reader (web app only, reader.py): explains a move after Beluga has made it, and turns a person's typed words into a
-   bid they confirm. A local model first (phi4-mini), then a hosted one (Qwen 3.8 27B on Cerebras, capped spend).
+   bid they confirm. Qwen 3.8 27B served by Cerebras, with a capped spend; without it the app shows Beluga's own reasons.
    Prices in typed bids are read by code from the words, never by the model; it reads, it never decides.
 ```
 
@@ -288,8 +288,8 @@ LLM buyers decide.
 - **Failure handling:** a missing case library or settings file turns Pod off and the core plays alone.
 - **Decision ledger:** for every move, the layer that decided (planner, rule, persona, Pod) and why.
 - **Switches:** `SELLER_COUNTER=0` (no counter), `SELLER_VETO=0` (no veto), `SELLER_COUNTER_FROM=<turn>`,
-  `SELLER_STATED_FLOOR=0` (no stated-price floor), `SELLER_VETO_Z=<z>` (veto confidence, default 1.0), `READER_PREFER=hosted` (hosted reader first), `READER_LOCAL_MODEL`,
-  `READER_HOSTED_MODEL`, `READER_BUDGET` (dollars),
+  `SELLER_STATED_FLOOR=0` (no stated-price floor), `SELLER_VETO_Z=<z>` (veto confidence, default 1.0), `READER_MODEL`, `READER_PROVIDER`,
+  `READER_BUDGET` (dollars, for the web app's reader),
   `SIGNALS_URL` / `SIGNALS_MODEL` / `SIGNALS_KEY` (optional text signals).
 
 ---

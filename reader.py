@@ -3,10 +3,9 @@
   explain(facts)        one or two plain sentences about a move Beluga has already made, from the ledger's facts
   read_bid(text, ...)   a buyer's typed message ("two dresses for 4000") as order lines, for the person to confirm
 
-A local model answers first (Ollama, READER_LOCAL_MODEL, default phi4-mini). If it is missing, slow or fails a check,
-a hosted model answers (OpenRouter, READER_HOSTED_MODEL, default qwen/qwen3.8-27b served by Cerebras), within a
-spending cap (READER_BUDGET dollars, default 1.00, tracked in .cache/reader-spent). If both fail, the caller keeps
-its built-in text. A narration is dropped if it states a number that is not in the facts. Nothing here can change
+The model is Qwen 3.8 27B served by Cerebras through OpenRouter (READER_MODEL, READER_PROVIDER), within a spending
+cap (READER_BUDGET dollars, default 1.00, tracked in .cache/reader-spent). If it is unavailable or fails a check,
+the caller keeps its built-in text. A narration is dropped if it states a number that is not in the facts. Nothing here can change
 an offer: prices come only from the seller, and typed bids go through the same shield as any other bid.
 Standard library only.
 """
@@ -20,13 +19,10 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-LOCAL = os.environ.get("READER_LOCAL_MODEL", "phi4-mini")
-OLLAMA = os.environ.get("READER_OLLAMA_URL", "http://127.0.0.1:11434")
-HOSTED = os.environ.get("READER_HOSTED_MODEL", "qwen/qwen3.8-27b")
-PROVIDER = os.environ.get("READER_HOSTED_PROVIDER", "Cerebras")
+HOSTED = os.environ.get("READER_MODEL", "qwen/qwen3.8-27b")
+PROVIDER = os.environ.get("READER_PROVIDER", "Cerebras")
 BUDGET = float(os.environ.get("READER_BUDGET", "1.0"))
 TIMEOUT = float(os.environ.get("READER_TIMEOUT", "8"))
-PREFER = os.environ.get("READER_PREFER", "local")  # "hosted" asks the hosted model first
 LEDGER = ROOT / ".cache" / "reader-spent"
 
 EXPLAIN = ("You explain one decision that Beluga, a store's selling agent, has already made, to the buyer. "
@@ -104,15 +100,6 @@ def _post(url, body, headers, timeout):
         return json.loads(r.read())
 
 
-def _local(messages, schema=None):
-    body = {"model": LOCAL, "messages": messages, "stream": False, "keep_alive": "30m",
-            "options": {"temperature": 0.1, "num_predict": 220}}
-    if schema:  # small local models handle plain JSON mode with an example better than strict schemas
-        body["format"] = "json"
-        body["messages"] = messages + [{"role": "user", "content": "Answer only with JSON like: " + EXAMPLE}]
-    return _post(f"{OLLAMA}/api/chat", body, {}, TIMEOUT)["message"]["content"]
-
-
 def _key():
     if os.environ.get("READER_OPENROUTER_KEY"):
         return os.environ["READER_OPENROUTER_KEY"]
@@ -154,27 +141,23 @@ def _hosted(messages, schema=None):
 
 
 def _ask(messages, schema=None, check=lambda text: True):
-    """(text, source, seconds) from the first model whose answer passes `check`, or (None, None, seconds)."""
+    """(text, source, seconds) if the model's answer passes `check`, else (None, None, seconds)."""
     start = time.monotonic()
-    order = [(f"{LOCAL} on this device", _local), (f"{HOSTED.split('/')[-1]} on {PROVIDER}", _hosted)]
-    for name, call in (order[::-1] if PREFER == "hosted" else order):
-        try:
-            text = call(messages, schema)
-            if text and check(text):
-                return text.strip(), name, round(time.monotonic() - start, 2)
-        except Exception:
-            continue
+    try:
+        text = _hosted(messages, schema)
+        if text and check(text):
+            return text.strip(), f"{HOSTED.split('/')[-1]} on {PROVIDER}", round(time.monotonic() - start, 2)
+    except Exception:
+        pass
     return None, None, round(time.monotonic() - start, 2)
 
 
 def status():
     try:
-        tags = _post(f"{OLLAMA}/api/show", {"model": LOCAL}, {}, 2)
-        local = bool(tags)
+        ready = bool(_key())
     except Exception:
-        local = False
-    return {"local_model": LOCAL, "local_ready": local, "hosted_model": f"{HOSTED} on {PROVIDER}", "prefer": PREFER,
-            "spent": round(spent(), 4), "budget": BUDGET}
+        ready = False
+    return {"model": f"{HOSTED} on {PROVIDER}", "ready": ready, "spent": round(spent(), 4), "budget": BUDGET}
 
 
 # --------------------------------------------------------------- narration
