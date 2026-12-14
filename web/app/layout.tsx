@@ -7,7 +7,7 @@ const sans = Geist({ subsets: ['latin'], variable: '--font-geist' })
 const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
 export const metadata: Metadata = {
-  title: 'Beluga · the seller AI buyers can’t talk down',
+  title: 'Beluga, the seller AI buyers can’t talk down',
   description: 'A selling agent that negotiates with AI buyers: profitably, within policy, and honestly.',
 }
 

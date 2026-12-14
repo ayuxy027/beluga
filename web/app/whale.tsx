@@ -96,7 +96,7 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
       const ys = src.mid[col] - ac / across
       if (ys < src.top[col] - 0.5 || ys > src.bot[col] + 0.5) continue
       const i = r * cols + c
-      val[i] = Math.pow(1 - sample(s, ys), 1.35) * 0.95 + 0.015
+      val[i] = Math.pow(1 - sample(s, ys), 1.7) * 0.82 + 0.01
       tt[i] = s / usable
     }
   }
@@ -121,7 +121,7 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
     for (let i = 0; i < cols * rows; i++) if (fd[i * 4 + 3] > 100 && val[i] < 0) {
       const c = i % cols, r = (i / cols) | 0
       const dist = Math.abs(((c + 0.5) * cw - end[0]) * side[0] + ((r + 0.5) * ch - end[1]) * side[1]) / S
-      val[i] = 0.2 + 0.3 * dist + (fd[i * 4 + 3] < 250 ? 0.4 : 0); tt[i] = 1
+      val[i] = 0.14 + 0.22 * dist + (fd[i * 4 + 3] < 250 ? 0.45 : 0); tt[i] = 1
     }
   }
   // Floyd–Steinberg, serpentine, inside the whale only
@@ -145,22 +145,15 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
   return { cols, rows, x: Int16Array.from(xs), y: Int16Array.from(ys), t: Float32Array.from(ts), seed: Float32Array.from(seeds) }
 }
 
-// One frame. `age` is seconds since the whale appeared (drives the reveal), `time` drives the motion.
-export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number, time: number, age: number, ink = '#0d1117', scan = '#2f6aa8') {
-  const reveal = 1 - Math.pow(1 - Math.min(1, age / 2.2), 3)
-  const sweep = ((time * 0.16) % 1.6) - 0.3
-  const a = new Path2D(), b = new Path2D(), dot = Math.max(1, cell * 0.8)
-  const sway = Math.sin(time * 1.25), drift = Math.sin(time * 0.6)
+// Draw the whale once: round dots, no motion.
+export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number, ink = '#0d1117') {
+  const path = new Path2D(), r = cell * 0.3, half = cell / 2
   for (let k = 0; k < m.x.length; k++) {
-    const t = m.t[k]
-    if (t > reveal * 1.18 - 0.18 * m.seed[k]) continue
-    const tail = t > 0.55 ? ((t - 0.55) / 0.45) ** 2 : 0
-    const x = m.x[k] * cell + sway * tail * cell * 7 + drift * cell * 1.2, y = m.y[k] * cell + Math.sin(time * 0.8 + t * 2.4) * cell * 1.5
-    const lit = Math.abs(t - sweep) < 0.006 + 0.03 * m.seed[k] * m.seed[k];
-    (lit ? b : a).rect(x, y, dot, dot)
+    const x = m.x[k] * cell + half, y = m.y[k] * cell + half
+    path.moveTo(x + r, y); path.arc(x, y, r, 0, 6.2832)
   }
-  ctx.fillStyle = ink; ctx.fill(a)
-  ctx.fillStyle = scan; ctx.fill(b)
+  ctx.fillStyle = ink
+  ctx.fill(path)
 }
 
 export function Whale({ className = '' }: { className?: string }) {
@@ -168,30 +161,21 @@ export function Whale({ className = '' }: { className?: string }) {
   useEffect(() => {
     const cv = ref.current!
     const ctx = cv.getContext('2d')!
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    let src: Source | null = null, model: Model | null = null, cell = 3, raf = 0, born = 0, timer: ReturnType<typeof setTimeout> | undefined
-    const setup = () => {
+    let src: Source | null = null, timer: ReturnType<typeof setTimeout> | undefined
+    const draw = () => {
       if (!src) return
       const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr)
-      const css = w < 700 ? 2.4 : 3.2
-      cell = css * dpr
-      model = buildWhale(src, Math.ceil(w / css), Math.ceil(h / css), w, h)
+      const css = w < 700 ? 3 : 3.6
+      drawWhale(ctx, buildWhale(src, Math.ceil(w / css), Math.ceil(h / css), w, h), css * dpr)
+      cv.style.opacity = '1'
     }
     const img = new Image()
-    img.onload = () => { src = readSource(img); setup(); born = performance.now() }
+    img.onload = () => { src = readSource(img); draw() }
     img.src = SOURCE
-    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(setup, 150) })
+    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(draw, 150) })
     ro.observe(cv)
-    const frame = (ms: number) => {
-      if (model) {
-        ctx.clearRect(0, 0, cv.width, cv.height)
-        drawWhale(ctx, model, cell, ms / 1000, still ? 99 : (ms - born) / 1000)
-      }
-      if (!still || !model) raf = requestAnimationFrame(frame)
-    }
-    raf = requestAnimationFrame(frame)
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(timer) }
+    return () => { ro.disconnect(); clearTimeout(timer) }
   }, [])
-  return <canvas ref={ref} className={`block h-full w-full ${className}`} aria-hidden />
+  return <canvas ref={ref} className={`block h-full w-full opacity-0 transition-opacity duration-700 ${className}`} aria-hidden />
 }

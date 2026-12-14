@@ -26,5 +26,5 @@ html { scroll-behavior: smooth; scroll-padding-top: 72px; }
   .input { @apply h-10 rounded-lg border border-line bg-white px-3 text-sm text-ink outline-none transition focus:border-ink/40 focus:ring-4 focus:ring-ink/5 disabled:bg-canvas disabled:text-muted; }
   .btn { @apply h-10 rounded-full border border-line bg-white px-4 text-sm font-medium text-ink transition hover:border-ink/30 disabled:opacity-50; }
   .btn-primary { @apply h-10 rounded-full bg-ink px-5 text-sm font-medium text-white transition hover:bg-ink/85 disabled:opacity-50; }
-  .eyebrow { @apply font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted; }
+  .eyebrow { @apply text-sm font-medium text-muted; }
 }

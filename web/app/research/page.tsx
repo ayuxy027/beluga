@@ -223,7 +223,7 @@ function RedTeamTab() {
 function Summary({ children }: { children: ReactNode }) {
   return (
     <div className="rounded-2xl bg-ink p-7 text-white">
-      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/50">Executive summary</p>
+      <p className="text-sm font-medium text-white/55">Executive summary</p>
       <p className="mt-3 max-w-4xl text-lg leading-relaxed text-white/90 [&_b]:font-semibold [&_b]:text-white">{children}</p>
     </div>
   )
@@ -287,7 +287,7 @@ function Stack({ parts, seen }: { parts: [string, number, string][]; seen: boole
         ))}
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
-        {parts.map(([l, v, tone]) => <span key={l} className="flex items-center gap-1.5"><i className={`inline-block h-2.5 w-2.5 rounded-sm ${TONE[tone]}`} />{l} · <b className="text-ink tabular">{v}</b></span>)}
+        {parts.map(([l, v, tone]) => <span key={l} className="flex items-center gap-1.5"><i className={`inline-block h-2.5 w-2.5 rounded-sm ${TONE[tone]}`} />{l}: <b className="text-ink tabular">{v}</b></span>)}
       </div>
     </div>
   )
@@ -324,7 +324,7 @@ function Table({ head, rows, compact = false }: { head: string[]; rows: ReactNod
   return (
     <div className={`overflow-x-auto ${compact ? '' : 'mt-4 rounded-2xl border border-line bg-white'}`}>
       <table className="w-full text-sm">
-        <thead><tr className="border-b border-line text-left">{head.map(h => <th key={h} className="px-5 py-3 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-muted">{h}</th>)}</tr></thead>
+        <thead><tr className="border-b border-line text-left">{head.map(h => <th key={h} className="px-5 py-3 text-xs font-medium text-muted">{h}</th>)}</tr></thead>
         <tbody>{rows.map((r, k) => <tr key={k} className="border-b border-line last:border-0">{r.map((c, j) => <td key={j} className="px-5 py-3 tabular">{c}</td>)}</tr>)}</tbody>
       </table>
     </div>

@@ -81,12 +81,12 @@ export default function Page() {
         </dl>
       </section>
 
-      <Section id="results" eyebrow="Results" title="Measured where it counts: against real LLM buyers."
+      <Section id="results" title="Measured where it counts: against real LLM buyers."
         lede="Every number below is paired, repeated and measured with the official scorer. No hand-picked runs.">
         <Graphs />
       </Section>
 
-      <Section id="demo" eyebrow="Live" title="Watch it negotiate, or try to talk it down."
+      <Section id="demo" title="Watch it negotiate, or try to talk it down."
         lede="This is the real seller, running on this machine. Every move shows which layer decided it, and why.">
         <div className="mb-6 inline-flex rounded-full border border-line bg-white p-1 text-sm">
           {(['watch', 'play'] as const).map(m => (
@@ -104,7 +104,7 @@ export default function Page() {
         {mode === 'watch' ? <WatchView buyers={buyers} list={list} /> : <PlayView catalog={catalog} list={list} />}
       </Section>
 
-      <Section id="how" eyebrow="Architecture" title="Eight steps, every turn, in about a millisecond."
+      <Section id="how" title="Eight steps, every turn, in about a millisecond."
         lede="Deterministic where it must be, learned only where measurement says the plan is wrong.">
         <ol className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(([name, text], k) => (
@@ -117,7 +117,7 @@ export default function Page() {
         </ol>
       </Section>
 
-      <Section id="research" eyebrow="Research" title="Every claim is measured, not written."
+      <Section id="research" title="Every claim is measured, not written."
         lede="Labels come from replaying negotiations, attacks come from evolution, and a change ships only if it wins against LLM buyers.">
         <div className="grid gap-4 md:grid-cols-2">
           <Finding k="Measured labels" big="30 features" sub="per decision state">
@@ -132,7 +132,7 @@ export default function Page() {
             140,000 buyers were bred on Modal to beat Beluga. The search worked; none of the 800 confirmed attacks behaves like
             a plausible LLM buyer. The 24 strongest plausible ones are now a permanent test set.
           </Finding>
-          <Finding k="Hostile negotiations" big="350,000" sub="0 violations · 0 crashes · slowest reply 0.25 s">
+          <Finding k="Hostile negotiations" big="350,000" sub="0 violations, 0 crashes, slowest reply 0.25 s">
             Malformed messages, prices above list or below cost, NaN, emoji-only turns, Devanagari digits, injected
             instructions. Eight invariants checked on every one of over 1.3 million replies.
           </Finding>
@@ -159,7 +159,7 @@ export default function Page() {
 
       <footer className="mx-auto mt-24 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-8 text-sm text-muted lg:px-8">
         <span className="flex items-center gap-2 font-semibold tracking-tight text-ink"><Logo /> beluga</span>
-        <span>Standard-library Python · offline · no cost per negotiation</span>
+        <span>Standard-library Python, offline, no cost per negotiation</span>
       </footer>
     </div>
   )
@@ -190,11 +190,10 @@ const LEDGER: [string, string, boolean][] = [
   ['Pod retrained on domain archetypes', '−0.10 domain, −0.11 held-out', false],
 ]
 
-function Section({ id, eyebrow, title, lede, children }: { id: string; eyebrow: string; title: string; lede: string; children: ReactNode }) {
+function Section({ id, title, lede, children }: { id: string; title: string; lede: string; children: ReactNode }) {
   return (
     <section id={id} className="mx-auto max-w-6xl px-5 pt-28 lg:px-8">
-      <p className="eyebrow">{eyebrow}</p>
-      <h2 className="mt-3 max-w-3xl text-[clamp(1.9rem,1.3rem+2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h2>
+            <h2 className="mt-3 max-w-3xl text-[clamp(1.9rem,1.3rem+2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h2>
       <p className="mt-4 mb-10 max-w-2xl text-muted">{lede}</p>
       {children}
     </section>
@@ -371,7 +370,7 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-canvas px-4 py-3">
             <div className="text-sm">
               <span className="font-medium">{ENDED[done.ended] ?? done.ended}</span>
-              {done.deal && <span className="text-muted"> · {rupees(done.deal.total)} · Beluga kept {pct(done.deal.margin_kept)} of list-price profit</span>}
+              {done.deal && <span className="text-muted"> at {rupees(done.deal.total)}. Beluga kept {pct(done.deal.margin_kept)} of list-price profit.</span>}
             </div>
             <button onClick={reset} className="btn-primary">New negotiation</button>
           </div>
@@ -396,7 +395,7 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
                 <select value={sku} disabled={started} onChange={e => {
                   setChosen(e.target.value); setBid(null)
                 }} className="input min-w-64">
-                  {catalog.map(p => <option key={p.sku} value={p.sku}>{p.name} · {rupees(p.price)}</option>)}
+                  {catalog.map(p => <option key={p.sku} value={p.sku}>{p.name}, {rupees(p.price)}</option>)}
                 </select>
               </Field>
               <Field label="Qty">
@@ -407,7 +406,7 @@ function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
               </Field>
             </div>
             {product && <p className="text-xs text-muted">
-              Your bid: <span className="font-medium text-ink tabular">{rupees(price * qty)}</span> for {qty} ({pct(price / product.price)} of list) · list price {rupees(product.price)} each · {product.stock} in stock
+              Your bid: <span className="font-medium text-ink tabular">{rupees(price * qty)}</span> for {qty} ({pct(price / product.price)} of list). List price {rupees(product.price)} each, {product.stock} in stock
             </p>}
             <div className="flex flex-wrap gap-3">
               <input value={text} onChange={e => setText(e.target.value)} placeholder="Message (optional)" className="input flex-1 min-w-56"
@@ -448,7 +447,7 @@ function ReadPreview({ parsed, list, catalog, busy, onSend, onPick }: {
             <div className="text-xs text-muted">Understood</div>
             {parsed.items.map(i => (
               <div key={i.sku} className="tabular"><span className="font-medium">{i.qty} × {name(i.sku)}</span> at {rupees(i.unit_price ?? 0)} each
-                <span className="text-muted"> · {pct((i.unit_price ?? 0) / (list[i.sku] ?? 1))} of list{i.read_as ? ` · read as ${i.read_as}` : ''}</span></div>
+                <span className="text-muted">, {pct((i.unit_price ?? 0) / (list[i.sku] ?? 1))} of list{i.read_as ? `, read as ${i.read_as}` : ''}</span></div>
             ))}
             <div className="text-xs text-muted">Total {rupees(total(parsed.items))}</div>
           </div>
@@ -458,7 +457,7 @@ function ReadPreview({ parsed, list, catalog, busy, onSend, onPick }: {
       {parsed.note && <p className="text-xs text-muted">{parsed.note}</p>}
       {!!parsed.options?.length && !parsed.items.length && (
         <div className="flex flex-wrap gap-2">
-          {parsed.options.map(o => <button key={o.sku} onClick={() => onPick(o.sku)} className="rounded-full border border-line bg-white px-3 py-1 text-xs hover:border-accent">{o.name} · {rupees(o.price)}</button>)}
+          {parsed.options.map(o => <button key={o.sku} onClick={() => onPick(o.sku)} className="rounded-full border border-line bg-white px-3 py-1 text-xs hover:border-accent">{o.name}, {rupees(o.price)}</button>)}
         </div>
       )}
       {parsed.source && <p className="text-[11px] text-muted">Read by {parsed.source}{parsed.seconds ? ` in ${parsed.seconds.toFixed(1)} s` : ''}</p>}
@@ -496,7 +495,7 @@ function Bubble({ m, turn, list, buyerName }: { m: Message; turn?: Turn; list: P
       <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${mine ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md border border-line bg-white'}`}>
         <div className={`mb-0.5 flex items-center gap-2 text-xs ${mine ? 'text-white/60' : 'text-muted'}`}>
           <span>{mine ? buyerName : 'Beluga'} {verb[m.type] ?? m.type}</span>
-          {m.round ? <span>· round {m.round}</span> : null}
+          {m.round ? <span>in round {m.round}</span> : null}
           {layer && <span className={`rounded px-1.5 py-px text-[10.5px] font-medium ${layer.tone}`}>{layer.label}</span>}
         </div>
         {price && <div className="font-semibold tabular">{price}
@@ -521,9 +520,9 @@ function Standing({ lastOffer, lastBid, list }: { lastOffer?: Message; lastBid?:
 
 function describe(items: Line[], list: Prices) {
   const listTotal = items.reduce((a, i) => a + i.qty * (list[i.sku] ?? 0), 0)
-  const each = items.length === 1 && items[0].qty > 1 ? `${rupees(items[0].unit_price ?? 0)} each · ` : ''
+  const each = items.length === 1 && items[0].qty > 1 ? `${rupees(items[0].unit_price ?? 0)} each, ` : ''
   const share = listTotal ? `${pct(total(items) / listTotal)} of list` : items.map(i => `${i.qty} × ${i.sku}`).join(', ')
-  return `${items.map(i => `${i.qty} × ${i.sku}`).join(', ')} · ${each}${share}`
+  return `${items.map(i => `${i.qty} × ${i.sku}`).join(', ')}, ${each}${share}`
 }
 
 function Why({ turn, messages, list, audience, explainNow }: {
@@ -550,7 +549,7 @@ function Why({ turn, messages, list, audience, explainNow }: {
     <Card title="Why this move" aside={<span className={`rounded px-2 py-0.5 text-xs font-medium ${layer.tone}`}>{layer.label}</span>}>
       {explainNow && (
         <div className="mb-4 rounded-lg bg-accent-soft/50 px-3 py-2.5">
-          <div className="mb-1 text-[11px] font-medium uppercase tracking-wide text-accent">In plain words</div>
+          <div className="mb-1 text-xs font-medium text-accent">In plain words</div>
           {!words ? <p className="text-sm text-muted">Reading the decision…</p>
             : words.text ? <p className="text-sm text-ink">{words.text}</p>
             : <p className="text-sm text-muted">The reader is unavailable; the reasons below come straight from Beluga.</p>}

@@ -57,19 +57,19 @@ export const ease = 'transition-all duration-[1100ms] ease-[cubic-bezier(.2,.7,.
 export function Graphs() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Panel k="LLM buyers · paired" title="Gain over the planner alone, with 95% intervals"
+      <Panel k="Against LLM buyers" title="Gain over the planner alone, with 95% intervals"
         note="Beluga and the planner face the same GLM and Qwen buyer setups (180 per run). Every interval sits above zero.">
         {seen => <GainChart seen={seen} />}
       </Panel>
-      <Panel k="LLM buyers · share of the best" title="How close Beluga gets to the best possible score"
+      <Panel k="Against LLM buyers" title="How close Beluga gets to the best possible score"
         note="The best possible is the score of selling at each buyer's hidden limit. Beluga reaches 87–94% of it with 0 violations and 0 deadlocks.">
         {seen => <ShareChart seen={seen} />}
       </Panel>
-      <Panel k="Red team · 100,000 buyers" title="Evolution learns to hurt the seller"
+      <Panel k="Evolutionary red team" title="Evolution learns to hurt the seller"
         note="30,000 random buyers, then 7 generations of 10,000 bred from those that cost the seller most. Mean loss climbs from 16.3 to 49.6 points; none of the 800 confirmed attacks behaves like a plausible LLM buyer.">
         {seen => <EvolveChart seen={seen} />}
       </Panel>
-      <Panel k="Reference run · 210 negotiations" title="Score by buyer type"
+      <Panel k="Reference run, 210 negotiations" title="Score by buyer type"
         note="The evaluation kit's own buyers and scorer. Overall 59.1 against 48.5 for the kit's example seller, 0 policy or truth violations, 0 deadlocks.">
         {seen => <BuyerChart seen={seen} />}
       </Panel>
@@ -114,7 +114,7 @@ function ShareChart({ seen }: { seen: boolean }) {
         const share = r.beluga / r.best, core = r.core / r.best
         return (
           <div key={k} className="grid grid-cols-[88px_1fr_52px] items-center gap-3 text-xs">
-            <span className="text-muted">{r.run} · {r.model}</span>
+            <span className="text-muted">{r.run}, {r.model}</span>
             <div className="relative h-6 overflow-hidden rounded-md bg-canvas">
               <div className={`absolute inset-y-0 left-0 rounded-md bg-ink ${ease}`} style={{ width: seen ? `${share * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
               <div className={`absolute inset-y-0 w-px bg-ice ${ease}`} style={{ left: seen ? `${core * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
