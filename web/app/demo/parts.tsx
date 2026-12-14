@@ -195,7 +195,8 @@ export function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }
               </div>
               {parsed && <ReadPreview parsed={parsed} list={list} catalog={catalog} busy={busy}
                 onSend={() => send(started ? 'counter' : 'request', { items: parsed.items, text: said })}
-                onPick={s => read(said, { [s]: onTable()[s] ?? 1 })} />}
+                onPick={s => read(said, { [s]: onTable()[s] ?? 1 })}
+                onPrice={v => { setSaid(String(v)); read(String(v)) }} />}
             </div>
             <div className="flex flex-wrap items-end gap-3">
               <Field label="Product">
@@ -242,8 +243,8 @@ export function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }
 
 /* ------------------------------------------------------------- components */
 
-function ReadPreview({ parsed, list, catalog, busy, onSend, onPick }: {
-  parsed: ReadResult; list: Prices; catalog: Product[]; busy: boolean; onSend: () => void; onPick: (sku: string) => void
+function ReadPreview({ parsed, list, catalog, busy, onSend, onPick, onPrice }: {
+  parsed: ReadResult; list: Prices; catalog: Product[]; busy: boolean; onSend: () => void; onPick: (sku: string) => void; onPrice: (v: number) => void
 }) {
   const name = (s: string) => catalog.find(p => p.sku === s)?.name ?? s
   return (
@@ -262,6 +263,11 @@ function ReadPreview({ parsed, list, catalog, busy, onSend, onPick }: {
         </div>
       )}
       {parsed.note && <p className="text-xs text-muted">{parsed.note}</p>}
+      {!!parsed.prices?.length && (
+        <div className="flex flex-wrap gap-2">
+          {parsed.prices.map(v => <button key={v} onClick={() => onPrice(v)} className="rounded-lg border border-line bg-white px-3 py-1 text-xs font-medium tabular hover:border-primary/40 hover:text-primary">{rupees(v)}</button>)}
+        </div>
+      )}
       {!!parsed.options?.length && !parsed.items.length && (
         <div className="flex flex-wrap gap-2">
           {parsed.options.map(o => <button key={o.sku} onClick={() => onPick(o.sku)} className="rounded-full border border-line bg-white px-3 py-1 text-xs hover:border-accent">{o.name}, {rupees(o.price)}</button>)}

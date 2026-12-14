@@ -34,6 +34,7 @@ export type ReadResult = {
   understood: boolean
   note: string
   options?: { sku: string; name: string; price: number }[]
+  prices?: number[]
   source: string | null
   seconds: number
 }

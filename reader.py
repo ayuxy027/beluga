@@ -55,6 +55,8 @@ def quantity(text):
     for k, w in enumerate(words):
         if w not in COUNT or w in ("a", "an"):
             continue
+        if k + 1 < len(words) and words[k + 1] in SCALES:  # "paanch sau", "two thousand": an amount, not a count
+            continue
         if w == "do" and ((k and words[k - 1] in ENGLISH_DO) or (k + 1 < len(words) and words[k + 1] in {"the", "it", "this", "that", "me", "us", "a", "an"})):
             continue
         return COUNT[w]
@@ -63,10 +65,14 @@ def quantity(text):
 
 def price_from_words(text, qty, list_price):
     """(unit price, how it was read) from the amounts written in the message, or (None, reason). Code reads numbers, not the model."""
-    found = sorted(amounts(text))
+    found = sorted(a for a in amounts(text) if a >= list_price * 0.02)  # stray digits and quantities are not prices
     if not found:
         return None, "no price in the message"
-    value = found[-1] if len(found) > 1 and not EACH.search(text) else found[0]
+    if len(found) == 2 and qty > 1 and found[1] == found[0] * qty:
+        return found[0], "per unit"  # "4000 for both, 2000 each": one bid, said twice
+    if len(found) > 1:
+        return None, f"several prices ({', '.join(f'₹{v:,}' for v in found)}); which is your bid?"
+    value = found[0]
     if EACH.search(text) or qty == 1:
         return value, "per unit"
     if TOTAL.search(text) or value > list_price * 1.2:
@@ -229,12 +235,19 @@ def _lines(text, skus, by_sku, on_table, said_qty):
     if len(skus) == 1:
         unit, how = price_from_words(text, qty[skus[0]], by_sku[skus[0]]["price"])
         return ([{"sku": skus[0], "qty": qty[skus[0]], "unit_price": int(unit), "read_as": how}] if unit else []), how
-    found = sorted(amounts(text))
+    found = sorted(a for a in amounts(text) if a >= listed * 0.02)
     if not found:
         return [], "no price in the message"
-    share = found[-1] / listed
+    if len(found) > 1:
+        return [], f"several prices ({', '.join(f'₹{v:,}' for v in found)}); which is your bid?"
+    share = found[0] / listed
     return [{"sku": s, "qty": q, "unit_price": int(by_sku[s]["price"] * share), "read_as": "a total for the basket"}
             for s, q in qty.items()], "a total for the basket"
+
+
+def prices_in(text, how):
+    """The amounts to offer as one-tap choices when the message held several."""
+    return sorted(amounts(text), reverse=True)[:6] if how.startswith("several") else []
 
 
 def read_bid(text, catalog, on_table=None):
@@ -249,8 +262,9 @@ def read_bid(text, catalog, on_table=None):
     best_other = max((_score(text, p) for p in catalog if p["sku"] not in on_table), default=0)
     if table and best_table >= best_other:  # a bid on what is already on the table: no model needed
         items, how = _lines(text, table, by_sku, on_table, said_qty)
-        note = "" if items else "Add a price, for example '4000 for both' or '1900 each'."
-        return {"items": items, "understood": bool(items), "note": note, "source": "read from your words", "seconds": 0}
+        note = "" if items else (how[0].upper() + how[1:] if how.startswith("several") else "Add a price, for example '4000 for both' or '1900 each'.")
+        return {"items": items, "understood": bool(items), "note": note, "prices": prices_in(text, how),
+                "source": "read from your words", "seconds": 0}
     candidates = shortlist(text, catalog, list(on_table))
     if not candidates:
         return {"items": [], "understood": False, "note": "No product in the store matches those words.", "source": None, "seconds": 0}
@@ -280,11 +294,13 @@ def read_bid(text, catalog, on_table=None):
         qty = min(qty, max(1, by_sku[sku]["stock"]))
         unit, how = price_from_words(text, qty, by_sku[sku]["price"])  # the price comes from the words, never the model
         if unit is None or unit <= 0:
-            notes.append(f"no price was given for {by_sku[sku]['name']}")
+            notes.append(how if how.startswith("several") else f"no price was given for {by_sku[sku]['name']}")
             continue
         items.append({"sku": sku, "qty": qty, "unit_price": int(unit), "read_as": how})
     understood = bool(items) and data.get("understood", True) is not False
     options = [] if items else [{"sku": p["sku"], "name": p["name"], "price": p["price"]}
                                 for p in ranked if _score(text, p) > 0][:4]
     note = "; ".join(notes) if notes else ("" if understood else ("Which one do you mean?" if options else "Not sure which product you mean."))
-    return {"items": items, "understood": understood, "note": note, "options": options, "source": source, "seconds": seconds}
+    several = next((n for n in notes if n.startswith("several")), "")
+    return {"items": items, "understood": understood, "note": note, "options": [] if several else options,
+            "prices": prices_in(text, several), "source": source, "seconds": seconds}
