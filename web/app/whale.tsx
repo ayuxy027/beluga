@@ -11,6 +11,15 @@ type P = [number, number]
 const SPINE: P[] = [[0.02, 0.655], [0.13, 0.685], [0.28, 0.745], [0.44, 0.775], [0.6, 0.75], [0.72, 0.65], [0.8, 0.48], [0.845, 0.3], [0.86, 0.17], [0.862, 0.1]]
 const BODY = 0.925 // share of the engraving used for the body; the edge-on flukes beyond it are replaced
 
+// A pose: where the spine runs (fractions of the canvas), which slice of the engraving to use, and how thick.
+export type Shape = { spine: P[]; girth?: number; from?: number; to?: number; flukes?: boolean; fade?: number }
+export const SHAPES: Record<string, Shape> = {
+  hero: { spine: SPINE, girth: 1.12, to: BODY, flukes: true },
+  swim: { spine: [[0.03, 0.56], [0.25, 0.5], [0.5, 0.5], [0.75, 0.47], [0.97, 0.38]], girth: 1.05, to: 1 },
+  head: { spine: [[0.08, 0.56], [0.5, 0.5], [1.05, 0.48]], girth: 1.0, to: 0.36, fade: 0.25 },
+  rise: { spine: [[0.97, 0.66], [0.82, 0.7], [0.62, 0.7], [0.42, 0.6], [0.27, 0.42], [0.2, 0.25], [0.18, 0.1]], girth: 1.0, to: BODY, flukes: true },
+}
+
 export type Source = { w: number; h: number; lum: Float32Array; top: Float32Array; bot: Float32Array; mid: Float32Array }
 
 export function readSource(img: HTMLImageElement): Source {
@@ -54,8 +63,9 @@ function catmull(pts: P[], n: number): P[] {
 export type Model = { cols: number; rows: number; x: Int16Array; y: Int16Array; t: Float32Array; seed: Float32Array }
 
 // Dots of the whale on a cols × rows grid covering w × h pixels, stable (dithered once).
-export function buildWhale(src: Source, cols: number, rows: number, w: number, h: number, girth = 1.12): Model {
-  const spine = catmull(SPINE.map(([x, y]) => [x * w, y * h] as P), 48)
+export function buildWhale(src: Source, cols: number, rows: number, w: number, h: number, shape: Shape = SHAPES.hero): Model {
+  const { girth = 1.1, from = 0, to = BODY, flukes = false, fade = 0 } = shape
+  const spine = catmull(shape.spine.map(([x, y]) => [x * w, y * h] as P), 48)
   const len = [0]
   for (let k = 1; k < spine.length; k++) len.push(len[k - 1] + Math.hypot(spine[k][0] - spine[k - 1][0], spine[k][1] - spine[k - 1][1]))
   const total = len[len.length - 1], last = spine.length - 1
@@ -63,7 +73,7 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
     const a = spine[Math.max(0, k - 1)], b = spine[Math.min(last, k + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
     return [(b[0] - a[0]) / d, (b[1] - a[1]) / d] as P
   })
-  const usable = (src.w - 1) * BODY
+  const usable = (src.w - 1) * (to - from), start = (src.w - 1) * from
   const along = total / usable, across = along * girth // screen px per source px
   const cw = w / cols, ch = h / rows
   const val = new Float32Array(cols * rows).fill(-1), tt = new Float32Array(cols * rows)
@@ -91,17 +101,18 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
       const ac = dx * tan[bk][1] - dy * tan[bk][0] // + toward the back
       const s = (len[bk] + (bk === 0 || bk === last ? al : 0)) / along
       if (s < 0 || s > usable) continue
-      const col = Math.round(s)
+      const sx = s + start, col = Math.round(sx)
       if (src.top[col] < 0) continue
       const ys = src.mid[col] - ac / across
       if (ys < src.top[col] - 0.5 || ys > src.bot[col] + 0.5) continue
       const i = r * cols + c
-      val[i] = Math.pow(1 - sample(s, ys), 1.7) * 0.82 + 0.01
+      const edge = fade > 0 ? Math.min(1, (1 - s / usable) / fade) : 1
+      val[i] = (Math.pow(1 - sample(sx, ys), 1.7) * 0.82 + 0.01) * edge
       tt[i] = s / usable
     }
   }
   // flukes, spread across the tail axis at the end of the spine
-  {
+  if (flukes) {
     const end = spine[last], a = tan[last], side: P = [-a[1], a[0]]
     const S = across * (src.bot[Math.round(usable * 0.5)] - src.top[Math.round(usable * 0.5)])
     const off = document.createElement('canvas'); off.width = cols; off.height = rows
@@ -145,10 +156,11 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
   return { cols, rows, x: Int16Array.from(xs), y: Int16Array.from(ys), t: Float32Array.from(ts), seed: Float32Array.from(seeds) }
 }
 
-// Draw the whale once: round dots, no motion.
-export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number, ink = '#1f5fa8') {
+// Draw the dots whose position along the body is within `upto` (0..1): round, no motion.
+export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number, upto = 1, ink = '#1f5fa8') {
   const path = new Path2D(), r = cell * 0.3, half = cell / 2
   for (let k = 0; k < m.x.length; k++) {
+    if (m.t[k] > upto * 1.15 - 0.15 * m.seed[k]) continue
     const x = m.x[k] * cell + half, y = m.y[k] * cell + half
     path.moveTo(x + r, y); path.arc(x, y, r, 0, 6.2832)
   }
@@ -156,26 +168,45 @@ export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number,
   ctx.fill(path)
 }
 
-export function Whale({ className = '' }: { className?: string }) {
+let shared: Promise<Source> | null = null
+const loadSource = () => shared ??= new Promise(ok => { const img = new Image(); img.onload = () => ok(readSource(img)); img.src = SOURCE })
+
+// A dithered beluga in the given pose. It draws itself in, head to tail, once, when it first scrolls into view.
+export function Whale({ shape = 'hero', className = '', dot = 3.6 }: { shape?: keyof typeof SHAPES; className?: string; dot?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const cv = ref.current!
     const ctx = cv.getContext('2d')!
-    let src: Source | null = null, timer: ReturnType<typeof setTimeout> | undefined
-    const draw = () => {
-      if (!src) return
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    let model: Model | null = null, cell = 3, shown = 0, raf = 0, began = 0, alive = true, timer: ReturnType<typeof setTimeout> | undefined
+    const paint = () => { if (!model) return; ctx.clearRect(0, 0, cv.width, cv.height); drawWhale(ctx, model, cell, shown) }
+    const build = async () => {
+      const src = await loadSource()
+      if (!alive) return
       const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr)
-      const css = w < 700 ? 3 : 3.6
-      drawWhale(ctx, buildWhale(src, Math.ceil(w / css), Math.ceil(h / css), w, h), css * dpr)
-      cv.style.opacity = '1'
+      const css = w < 700 ? dot * 0.85 : dot
+      cell = css * dpr
+      model = buildWhale(src, Math.ceil(w / css), Math.ceil(h / css), w, h, SHAPES[shape])
+      paint()
     }
-    const img = new Image()
-    img.onload = () => { src = readSource(img); draw() }
-    img.src = SOURCE
-    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(draw, 150) })
+    const grow = (ms: number) => {
+      if (!began) began = ms
+      const p = Math.min(1, (ms - began) / 1600)
+      shown = 1 - Math.pow(1 - p, 3)
+      paint()
+      if (p < 1) raf = requestAnimationFrame(grow)
+    }
+    build()
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return
+      io.disconnect()
+      if (still) { shown = 1; paint() } else raf = requestAnimationFrame(grow)
+    }, { threshold: 0.25 })
+    io.observe(cv)
+    const ro = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(build, 150) })
     ro.observe(cv)
-    return () => { ro.disconnect(); clearTimeout(timer) }
-  }, [])
-  return <canvas ref={ref} className={`block h-full w-full opacity-0 transition-opacity duration-700 ${className}`} aria-hidden />
+    return () => { alive = false; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); clearTimeout(timer) }
+  }, [shape, dot])
+  return <canvas ref={ref} className={`block h-full w-full ${className}`} aria-hidden />
 }

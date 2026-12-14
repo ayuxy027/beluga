@@ -28,8 +28,8 @@ function Intro() {
     <Scene dur={SCENES.intro}>
       <WhaleCanvas w={1920} h={1080} cell={5} />
       <div style={{ position: 'absolute', left: 150, top: 190 }}>
-                <Words text="The seller AI buyers" start={8} size={150} />
-        <Words text="can't talk down." start={24} size={150} />
+                <Words text="The AI seller that" start={8} size={150} />
+        <Words text="never gets talked down." start={24} size={150} />
       </div>
     </Scene>
   )
@@ -326,7 +326,7 @@ function End() {
       <WhaleCanvas w={1920} h={1080} cell={5} />
       <div style={{ position: 'absolute', left: 150, top: 220 }}>
         <div style={{ fontSize: 64, fontWeight: 600, letterSpacing: '-0.04em', opacity: fade(f, 4, 18) }}>beluga</div>
-        <Words text="The seller AI buyers can't talk down." start={14} size={64} weight={500} color={C.muted} stagger={3} style={{ marginTop: 14 }} />
+        <Words text="The AI seller that never gets talked down." start={14} size={64} weight={500} color={C.muted} stagger={3} style={{ marginTop: 14 }} />
         <div style={{ marginTop: 40, display: 'flex', gap: 34, fontSize: 26, opacity: fade(f, 40, 56) }}>
           <span><b>+0.73</b> <span style={{ color: C.muted }}>vs LLM buyers</span></span>
           <span><b>350,000</b> <span style={{ color: C.muted }}>hostile negotiations</span></span>

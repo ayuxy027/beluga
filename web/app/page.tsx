@@ -10,6 +10,7 @@ import { PriceChart } from './chart'
 import { Whale } from './whale'
 import { Graphs } from './graphs'
 import { Logo } from './logo'
+import { Reveal } from './reveal'
 
 const ROUNDS = 10
 const LAYERS: Record<string, { label: string; tone: string }> = {
@@ -89,13 +90,13 @@ export default function Page() {
         </dl>
       </section>
 
-      <section id="film" className="mx-auto max-w-6xl px-5 pt-20 lg:px-8">
+      <section id="film" className="mx-auto max-w-6xl px-5 pt-20 lg:px-8"><Reveal>
         <h2 className="max-w-3xl text-[clamp(1.9rem,1.3rem+2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.035em]">One real negotiation, in sixty seconds.</h2>
         <p className="mt-4 mb-8 max-w-2xl text-muted">A GLM buyer bluffs about competitors and a manager&apos;s cap. Beluga ignores the words, counters once, and closes at ₹626 against a hidden limit of ₹636.</p>
         <video className="w-full rounded-[28px] border border-line bg-white" src="/film/beluga.mp4" poster="/film/beluga-poster.jpg" autoPlay muted loop playsInline preload="metadata" />
-      </section>
+      </Reveal></section>
 
-      <Section id="results" title="Measured where it counts: against real LLM buyers."
+      <Section id="results" art={<Whale shape="head" dot={3.4} />} title="Measured where it counts: against real LLM buyers."
         lede="Every number below is paired, repeated and measured with the official scorer. No hand-picked runs.">
         <Graphs />
       </Section>
@@ -120,6 +121,7 @@ export default function Page() {
 
       <Section id="how" title="Eight steps, every turn, in about a millisecond."
         lede="Deterministic where it must be, learned only where measurement says the plan is wrong.">
+        <div aria-hidden className="-mt-4 mb-6 h-[170px] w-full"><Whale shape="swim" dot={3} /></div>
         <ol className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(([name, text], k) => (
             <li key={name} className="bg-canvas p-5">
@@ -171,7 +173,16 @@ export default function Page() {
         </div>
       </Section>
 
-      <footer className="mx-auto mt-24 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-8 text-sm text-muted lg:px-8">
+      <section className="relative mx-auto mt-24 h-[620px] max-w-6xl overflow-hidden px-5 lg:px-8">
+        <div aria-hidden className="absolute inset-0"><Whale shape="rise" dot={3.4} /></div>
+        <Reveal className="relative ml-auto max-w-md pt-24 text-right">
+          <h2 className="text-[clamp(2.2rem,1.4rem+2.6vw,3.6rem)] font-semibold leading-[1] tracking-[-0.04em]">Think you can talk it down?</h2>
+          <p className="mt-5 text-muted">Bluff, threaten, claim a competitor or paste a fake system prompt. The price only moves for a better bid.</p>
+          <a href="#demo" className="btn-primary mt-8 inline-flex items-center">Try to talk it down</a>
+        </Reveal>
+      </section>
+
+      <footer className="mx-auto mt-8 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-8 text-sm text-muted lg:px-8">
         <span className="flex items-center gap-2 font-semibold tracking-tight text-ink"><Logo /> beluga</span>
         <span>Standard-library Python, offline, no cost per negotiation</span>
       </footer>
@@ -204,12 +215,15 @@ const LEDGER: [string, string, boolean][] = [
   ['Pod retrained on domain archetypes', '−0.10 domain, −0.11 held-out', false],
 ]
 
-function Section({ id, title, lede, children }: { id: string; title: string; lede: string; children: ReactNode }) {
+function Section({ id, title, lede, art, children }: { id: string; title: string; lede: string; art?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} className="mx-auto max-w-6xl px-5 pt-28 lg:px-8">
-            <h2 className="mt-3 max-w-3xl text-[clamp(1.9rem,1.3rem+2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h2>
-      <p className="mt-4 mb-10 max-w-2xl text-muted">{lede}</p>
-      {children}
+    <section id={id} className="relative mx-auto max-w-6xl px-5 pt-28 lg:px-8">
+      {art && <div aria-hidden className="pointer-events-none absolute -right-4 top-10 hidden h-[260px] w-[34%] lg:block">{art}</div>}
+      <Reveal className="relative">
+        <h2 className="max-w-3xl text-[clamp(1.9rem,1.3rem+2vw,3rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h2>
+        <p className="mt-4 mb-10 max-w-xl text-muted">{lede}</p>
+      </Reveal>
+      <Reveal delay={120}>{children}</Reveal>
     </section>
   )
 }

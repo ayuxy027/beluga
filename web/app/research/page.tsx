@@ -5,6 +5,8 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { EvolveChart, ease, useSeen } from '../graphs'
 import { Logo } from '../logo'
+import { Reveal } from '../reveal'
+import { Whale } from '../whale'
 
 // Every number on this page is measured; sources: the Pod research report, outputs/referee.txt,
 // .cache/evolve/log.txt, learn/hunt.py and learn/funny.py runs.
@@ -22,9 +24,10 @@ export default function Research() {
         </div>
       </nav>
 
-      <header className="mx-auto max-w-6xl px-5 pt-16 lg:px-8">
+      <header className="relative mx-auto max-w-6xl px-5 pt-16 lg:px-8">
+        <div aria-hidden className="pointer-events-none absolute right-0 top-6 hidden h-[320px] w-[44%] lg:block"><Whale shape="head" dot={3.4} /></div>
         <p className="eyebrow">Research report</p>
-        <h1 className="mt-4 max-w-4xl text-[clamp(2.6rem,1rem+4.6vw,5rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
+        <h1 className="relative mt-4 max-w-3xl text-[clamp(2.6rem,1rem+4.6vw,5rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
           How Beluga found the one move the seller was missing.
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-muted">
@@ -231,7 +234,7 @@ function Summary({ children }: { children: ReactNode }) {
 
 function Block({ n, title, lede, children }: { n: number; title: string; lede: string; children: ReactNode }) {
   return (
-    <section>
+    <Reveal><section>
       <div className="mb-6 flex items-start gap-4">
         <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink font-mono text-sm text-white">{n}</span>
         <div>
@@ -240,7 +243,7 @@ function Block({ n, title, lede, children }: { n: number; title: string; lede: s
         </div>
       </div>
       {children}
-    </section>
+    </section></Reveal>
   )
 }
 
