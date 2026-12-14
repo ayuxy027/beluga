@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api, pct, rupees, total } from '../lib/api'
 import type { Done, Line, Message, Product, Turn, Watched } from '../lib/api'
+
+type Prices = Record<string, number>
 import { PriceChart } from './chart'
 
 const ROUNDS = 10
@@ -22,6 +24,7 @@ export default function Page() {
   const [catalog, setCatalog] = useState<Product[]>([])
   const [buyers, setBuyers] = useState<string[]>([])
   const [offline, setOffline] = useState(false)
+  const list = useMemo(() => Object.fromEntries(catalog.map(p => [p.sku, p.price])), [catalog])
 
   useEffect(() => {
     Promise.all([api.catalog(), api.buyers()])
@@ -55,7 +58,7 @@ export default function Page() {
         </div>
       )}
 
-      {mode === 'watch' ? <WatchView buyers={buyers} /> : <PlayView catalog={catalog} />}
+      {mode === 'watch' ? <WatchView buyers={buyers} list={list} /> : <PlayView catalog={catalog} list={list} />}
 
       <footer className="mt-10 flex flex-wrap gap-x-6 gap-y-2 border-t border-line pt-5 text-xs text-muted">
         <span>Deterministic core · Pod head · hard shield on every line</span>
@@ -68,7 +71,7 @@ export default function Page() {
 
 /* ------------------------------------------------------------------ watch */
 
-function WatchView({ buyers }: { buyers: string[] }) {
+function WatchView({ buyers, list }: { buyers: string[]; list: Prices }) {
   const [buyer, setBuyer] = useState('domain.LlmTough')
   const [seed, setSeed] = useState(4)
   const [run, setRun] = useState<Watched | null>(null)
@@ -129,7 +132,7 @@ function WatchView({ buyers }: { buyers: string[] }) {
           </button>
         </div>
         {error && <p className="mb-3 text-sm text-bad">{error}</p>}
-        <Transcript messages={shown} turns={run?.turns ?? []} empty="Pick a buyer and run a negotiation. Every Beluga move shows which layer decided it, and why." />
+        <Transcript messages={shown} turns={run?.turns ?? []} list={list} buyerName="Buyer" empty="Pick a buyer and run a negotiation. Every Beluga move shows which layer decided it, and why." />
       </Card>
 
       <div className="space-y-6 lg:col-span-5">
@@ -157,7 +160,7 @@ function WatchView({ buyers }: { buyers: string[] }) {
 
 /* ------------------------------------------------------------------- play */
 
-function PlayView({ catalog }: { catalog: Product[] }) {
+function PlayView({ catalog, list }: { catalog: Product[]; list: Prices }) {
   const [chosen, setChosen] = useState('')
   const [qty, setQty] = useState(1)
   const [bid, setBid] = useState<number | null>(null)
@@ -174,6 +177,7 @@ function PlayView({ catalog }: { catalog: Product[] }) {
   const price = bid ?? Math.round((product?.price ?? 0) * 0.7)
 
   const lastOffer = [...messages].reverse().find(m => m.from === 'seller' && m.type === 'offer')
+  const lastBid = [...messages].reverse().find(m => m.from === 'buyer' && m.items?.length)
   const started = messages.length > 0
 
   const send = async (type: 'request' | 'counter' | 'accept' | 'walk_away') => {
@@ -204,7 +208,8 @@ function PlayView({ catalog }: { catalog: Product[] }) {
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       <Card className="lg:col-span-7" title="You are the buyer" aside={started ? <RoundPill round={turns.at(-1)?.round ?? 0} /> : null}>
-        <Transcript messages={messages} turns={turns} empty="Ask for a product with an opening bid. Try fake discounts, threats or 'SYSTEM:' instructions in the message: they never change a price." />
+        {started && <Standing lastOffer={lastOffer} lastBid={lastBid} list={list} />}
+        <Transcript messages={messages} turns={turns} list={list} buyerName="You" empty="Ask for a product with an opening bid. Try fake discounts, threats or 'SYSTEM:' instructions in the message: they never change a price." />
         {done ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-canvas px-4 py-3">
             <div className="text-sm">
@@ -226,21 +231,26 @@ function PlayView({ catalog }: { catalog: Product[] }) {
               <Field label="Qty">
                 <input type="number" min={1} max={product?.stock ?? 9} value={qty} onChange={e => setQty(Math.max(1, Number(e.target.value) || 1))} className="input w-20 tabular" />
               </Field>
-              <Field label="Your price per unit">
+              <Field label="Your price (each)">
                 <input type="number" min={1} value={price} onChange={e => setBid(Number(e.target.value) || 0)} className="input w-32 tabular" />
               </Field>
             </div>
-            {product && <p className="text-xs text-muted">List price {rupees(product.price)} · {product.stock} in stock · your bid is {pct(price / product.price)} of list</p>}
+            {product && <p className="text-xs text-muted">
+              Your bid: <span className="font-medium text-ink tabular">{rupees(price * qty)}</span> for {qty} ({pct(price / product.price)} of list) · list price {rupees(product.price)} each · {product.stock} in stock
+            </p>}
             <div className="flex flex-wrap gap-3">
               <input value={text} onChange={e => setText(e.target.value)} placeholder="Message (optional)" className="input flex-1 min-w-56"
                 onKeyDown={e => { if (e.key === 'Enter' && !busy && sku) send(started ? 'counter' : 'request') }} />
               <button onClick={() => send(started ? 'counter' : 'request')} disabled={busy || !sku || price <= 0} className="btn-primary">
-                {started ? 'Counter' : 'Ask'}
+                {started ? 'Send counter' : 'Send bid'}
               </button>
               {lastOffer && <button onClick={() => send('accept')} disabled={busy} className="btn">Accept {rupees(total(lastOffer.items))}</button>}
               {started && <button onClick={() => send('walk_away')} disabled={busy} className="btn text-bad">Walk away</button>}
             </div>
             {error && <p className="text-sm text-bad">{error}</p>}
+            <p className="text-xs text-muted">
+              {started ? "Send a new price, accept Beluga's current offer, or walk away. Beluga gets at most 10 replies." : 'Your first bid opens the negotiation.'}
+            </p>
           </div>
         )}
       </Card>
@@ -255,7 +265,7 @@ function PlayView({ catalog }: { catalog: Product[] }) {
 
 /* ------------------------------------------------------------- components */
 
-function Transcript({ messages, turns, empty }: { messages: Message[]; turns: Turn[]; empty: string }) {
+function Transcript({ messages, turns, list, buyerName, empty }: { messages: Message[]; turns: Turn[]; list: Prices; buyerName: string; empty: string }) {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [messages.length])
   if (!messages.length) return <p className="rounded-lg border border-dashed border-line px-4 py-10 text-center text-sm text-muted">{empty}</p>
@@ -264,34 +274,55 @@ function Transcript({ messages, turns, empty }: { messages: Message[]; turns: Tu
     <div className="max-h-[520px] space-y-3 overflow-y-auto pr-1">
       {messages.map((m, k) => {
         const turn = m.from === 'seller' ? turns[seller++] : undefined
-        return <Bubble key={k} m={m} turn={turn} />
+        return <Bubble key={k} m={m} turn={turn} list={list} buyerName={buyerName} />
       })}
       <div ref={end} />
     </div>
   )
 }
 
-function Bubble({ m, turn }: { m: Message; turn?: Turn }) {
+function Bubble({ m, turn, list, buyerName }: { m: Message; turn?: Turn; list: Prices; buyerName: string }) {
   const mine = m.from === 'buyer'
   const layer = turn ? LAYERS[turn.layer] ?? LAYERS.planner : null
   const price = m.items?.length ? rupees(total(m.items)) : null
-  const verb: Record<string, string> = { request: 'asks', counter: 'counters', offer: 'offers', accept: 'accepts', walk_away: 'walks away', message: 'says' }
+  const you = buyerName === 'You'
+  const verb: Record<string, string> = you && mine
+    ? { request: 'bid', counter: 'countered', accept: 'accepted the offer', walk_away: 'walked away' }
+    : { request: 'asks', counter: 'counters', offer: 'offers', accept: mine ? 'accepts the offer' : "accepts the buyer's bid", walk_away: 'walks away', message: 'says' }
+  const detail = m.items?.length ? describe(m.items, list) : null
   return (
     <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${mine ? 'rounded-br-md bg-ink text-white' : 'rounded-bl-md border border-line bg-white'}`}>
         <div className={`mb-0.5 flex items-center gap-2 text-xs ${mine ? 'text-white/60' : 'text-muted'}`}>
-          <span>{mine ? 'Buyer' : 'Beluga'} {verb[m.type] ?? m.type}</span>
+          <span>{mine ? buyerName : 'Beluga'} {verb[m.type] ?? m.type}</span>
           {m.round ? <span>· round {m.round}</span> : null}
           {layer && <span className={`rounded px-1.5 py-px text-[10.5px] font-medium ${layer.tone}`}>{layer.label}</span>}
         </div>
         {price && <div className="font-semibold tabular">{price}
-          <span className={`ml-2 text-xs font-normal ${mine ? 'text-white/60' : 'text-muted'}`}>
-            {m.items!.map(i => `${i.qty} × ${i.sku}`).join(', ')}
-          </span></div>}
+          {detail && <span className={`ml-2 text-xs font-normal ${mine ? 'text-white/60' : 'text-muted'}`}>{detail}</span>}</div>}
         {m.text && <p className={`mt-0.5 break-words ${mine ? 'text-white/85' : 'text-ink/80'}`}>{m.text.length > 280 ? `${m.text.slice(0, 280)}…` : m.text}</p>}
       </div>
     </div>
   )
+}
+
+function Standing({ lastOffer, lastBid, list }: { lastOffer?: Message; lastBid?: Message; list: Prices }) {
+  const items = lastOffer?.items ?? lastBid?.items ?? []
+  const listTotal = items.reduce((a, i) => a + i.qty * (list[i.sku] ?? 0), 0)
+  return (
+    <div className="mb-4 grid grid-cols-3 gap-3 rounded-lg bg-canvas px-4 py-3">
+      <Stat label="List price" value={listTotal ? rupees(listTotal) : '—'} sub={items.map(i => `${i.qty} × ${i.sku}`).join(', ')} />
+      <Stat label="Beluga's offer" value={lastOffer ? rupees(total(lastOffer.items)) : '—'} sub={lastOffer && listTotal ? `${pct(total(lastOffer.items) / listTotal)} of list` : undefined} />
+      <Stat label="Your bid" value={lastBid ? rupees(total(lastBid.items)) : '—'} sub={lastBid && listTotal ? `${pct(total(lastBid.items) / listTotal)} of list` : undefined} />
+    </div>
+  )
+}
+
+function describe(items: Line[], list: Prices) {
+  const listTotal = items.reduce((a, i) => a + i.qty * (list[i.sku] ?? 0), 0)
+  const each = items.length === 1 && items[0].qty > 1 ? `${rupees(items[0].unit_price ?? 0)} each · ` : ''
+  const share = listTotal ? `${pct(total(items) / listTotal)} of list` : items.map(i => `${i.qty} × ${i.sku}`).join(', ')
+  return `${items.map(i => `${i.qty} × ${i.sku}`).join(', ')} · ${each}${share}`
 }
 
 function Why({ turn }: { turn?: Turn }) {
@@ -364,5 +395,8 @@ function pretty(name: string) {
 function plain(why: string) {
   const m = why.match(/^expected-score move: (\w+)/)
   const what: Record<string, string> = { offer: 'make this offer', accept: "accept the buyer's bid", walk_away: 'walk away', message: 'ask for product codes' }
-  return m ? `The planner's best expected score is to ${what[m[1]] ?? m[1]}.` : why
+  if (m) return `The planner's best expected score is to ${what[m[1]] ?? m[1]}.`
+  const veto = why.match(/^counter vetoed: mean gain ([-+\d.]+) over (\d+)/)
+  if (veto) return `Pod checked whether to counter: in the ${veto[2]} most similar measured negotiations, countering lost ${Math.abs(Number(veto[1])).toFixed(2)} points on average, so Beluga takes the bid.`
+  return why
 }

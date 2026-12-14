@@ -8,7 +8,7 @@ export function PriceChart({ turns, rounds, limit }: Props) {
   const values = turns.flatMap(t => [t.bid_share, t.offer_share, t.belief?.low, t.belief?.high, t.belief?.floor])
     .concat(limit ?? null).filter((v): v is number => typeof v === 'number')
   const lo = Math.max(0, Math.floor(((values.length ? Math.min(...values) : 0.5) - 0.04) * 20) / 20)
-  const hi = 1.0
+  const hi = Math.max(1.0, Math.ceil(((values.length ? Math.max(...values) : 1) + 0.02) * 20) / 20)
   const x = (r: number) => L + ((r - 1) / Math.max(1, rounds - 1)) * (W - L - R)
   const y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B)
   const pts = (key: 'bid_share' | 'offer_share') =>
