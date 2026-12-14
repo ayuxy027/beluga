@@ -96,7 +96,7 @@ image = modal.Image.debian_slim(python_version="3.11").add_local_dir(
 volume = modal.Volume.from_name("beluga-evolve", create_if_missing=True)
 
 
-@app.function(image=image, cpu=1.0, memory=1536, timeout=3600, retries=1)
+@app.function(image=image, cpu=1.0, memory=1536, timeout=3600, retries=1, max_containers=120)
 def score(batch):
     import sys
     sys.path[:0] = ["/root/beluga", "/root/beluga/kit", "/root/beluga/learn"]

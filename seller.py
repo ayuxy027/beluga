@@ -17,7 +17,7 @@ SIGNALS = Signals()
 SHIFTS = {1: 0.05, 2: 0.10, 3: 0.20, 4: 0.35, 5: 0.50}
 COUNTER_ON = os.environ.get("SELLER_COUNTER", "1") != "0"  # counter once (move 11) instead of accepting an acceptable bid
 VETO = os.environ.get("SELLER_VETO", "1") != "0"  # Pod vetoes the counter when its nearest judged cases say it loses
-VETO_Z = 1.0
+VETO_Z = float(os.environ.get("SELLER_VETO_Z", "1.0"))  # veto when mean + VETO_Z x standard error < 0
 STATED_FLOOR = os.environ.get("SELLER_STATED_FLOOR", "1") != "0"  # never ask less than the buyer stated for this basket
 COUNTER_FROM = int(os.environ.get("SELLER_COUNTER_FROM", "1"))  # earliest turn for the counter (experiment)
 COUNTER = 0.3  # move 11: counter once, this share of the way from an acceptable bid back to our last offer

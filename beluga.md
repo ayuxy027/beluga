@@ -233,6 +233,7 @@ itself uses the measured gains of every move, not the labels.
 | Forge (`forge/*.py`) | Scripted adversaries: timing, bluff, basket, human, chaos, adaptive, value, market, exploit, search, and problem classes |
 | Domain (`forge/domain.py`) | **Domain randomisation:** one buyer engine, 37 archetypes, about 20 settings drawn per negotiation from ranges measured on real GLM/Qwen buyers (`learn/habits.py`) |
 | Red team (`forge/redteam.py`) | The 24 buyer settings that cost the seller most, each varied ±15% |
+| Evolved attacks (`forge/evolved.py`) | The 24 strongest attacks found by the evolutionary search within plausible LLM-buyer behaviour; a test set (training Pod on them made the veto too cautious on LLM-like buyers) |
 | LLM buyers (`shopper.py`) | GLM and Qwen models playing friendly, tough, liar, busy and hostile styles through OpenRouter |
 
 ### 5.4 Case libraries (SQLite, read-only)
@@ -267,7 +268,7 @@ LLM buyers decide.
   near its limit and leaves at round 3. In 174 counters to real LLM buyers, none walked; `SELLER_COUNTER_FROM=4`
   removes the risk.
 - **Protocol fuzzing** (`learn/fuzz.py`): 23 malformed or sloppy message cases, all handled.
-- **Invariant hunt** (`learn/hunt.py`): 70,000 random hostile negotiations (malformed messages, prices above list or
+- **Invariant hunt** (`learn/hunt.py`): 270,000 random hostile negotiations (about 1.17 million seller replies) (malformed messages, prices above list or
   below the floor, NaN, junk lines, basket changes, injection text). 0 crashes, 0 violations, 0 offers below an
   acceptable bid, 0 rising prices, 0 unrequested items, 0 turn-1 walk-aways, 0 slow replies, 0 unstable replays.
   One known limitation remains: after a basket narrows and re-expands, the single price level can sit a few percent
@@ -284,7 +285,7 @@ LLM buyers decide.
 - **Failure handling:** a missing case library or settings file turns Pod off and the core plays alone.
 - **Decision ledger:** for every move, the layer that decided (planner, rule, persona, Pod) and why.
 - **Switches:** `SELLER_COUNTER=0` (no counter), `SELLER_VETO=0` (no veto), `SELLER_COUNTER_FROM=<turn>`,
-  `SELLER_STATED_FLOOR=0` (no stated-price floor), `READER_PREFER=hosted` (hosted reader first), `READER_LOCAL_MODEL`,
+  `SELLER_STATED_FLOOR=0` (no stated-price floor), `SELLER_VETO_Z=<z>` (veto confidence, default 1.0), `READER_PREFER=hosted` (hosted reader first), `READER_LOCAL_MODEL`,
   `READER_HOSTED_MODEL`, `READER_BUDGET` (dollars),
   `SIGNALS_URL` / `SIGNALS_MODEL` / `SIGNALS_KEY` (optional text signals).
 

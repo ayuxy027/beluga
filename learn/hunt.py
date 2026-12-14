@@ -200,7 +200,7 @@ def check(case):
     try:
         result, timed = play(msgs)
     except Exception as e:
-        return k, msgs, [f"crash: harness {type(e).__name__}: {e}"]
+        return k, msgs, [f"crash: harness {type(e).__name__}: {e}"], {"ended": "crash", "turns": 0, "slowest": 0, "violations": 0}
     t = result["transcript"]
     if timed.crash or any(m.get("error") for m in t if m["from"] == "seller"):
         problems.append(f"crash: {timed.crash or next(m['error'] for m in t if m.get('error'))}")
@@ -265,7 +265,9 @@ def check(case):
     again, _ = play(msgs)
     if json.dumps(again["transcript"], default=str) != json.dumps(t, default=str):
         problems.append("unstable: the same script gave a different negotiation")
-    return k, msgs, problems
+    stats = {"ended": result["ended"], "turns": sum(m["from"] == "seller" for m in t), "slowest": timed.slowest,
+             "violations": len(result["violations"])}
+    return k, msgs, problems, stats
 
 
 def main():
@@ -280,10 +282,16 @@ def main():
     else:
         results = [check(c) for c in cases]
     groups = defaultdict(list)
-    for k, msgs, problems in results:
+    ends = defaultdict(int)
+    for *_, stats in results:
+        ends[stats["ended"]] += 1
+    turns = sum(st["turns"] for *_, st in results)
+    print(f"seller replies {turns}, slowest {1000 * max(st['slowest'] for *_, st in results):.0f} ms, "
+          f"violations {sum(st['violations'] for *_, st in results)}, endings {dict(sorted(ends.items()))}")
+    for k, msgs, problems, _ in results:
         for p in problems:
             groups[p.split(":")[0]].append((len(json.dumps(msgs, default=str)), k, p, msgs))
-    failed = sum(1 for _, _, p in results if p)
+    failed = sum(1 for _, _, p, _ in results if p)
     print(f"{n} cases in {time.monotonic() - start:.0f} s: {n - failed} clean, {failed} with problems")
     for kind, items in sorted(groups.items(), key=lambda g: -len(g[1])):
         print(f"\n== {kind}: {len(items)} cases")

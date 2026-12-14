@@ -25,7 +25,7 @@ SPLITS = {"train": (701, 702, 703), "validation": (801,), "test": (901, 902)}
 def main():
     turns = int(sys.argv[1]) if len(sys.argv) > 1 else 100
     negotiations = int(sys.argv[2]) if len(sys.argv) > 2 else 14
-    names = [n for n in judge.families() if n.startswith(("domain.", "redteam."))]
+    names = [n for n in judge.families() if n.startswith(("domain.", "redteam."))]  # evolved. is for testing: training on it made the veto too cautious
     jobs = []
     for name in names:
         for split, seeds in SPLITS.items():

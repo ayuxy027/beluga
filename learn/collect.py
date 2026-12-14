@@ -67,10 +67,10 @@ def remote(jobs):
     import modal
     app = modal.App("beluga-collect")
     image = modal.Image.debian_slim(python_version="3.11").add_local_dir(
-        ROOT, "/root/beluga", ignore=["**/.git", "**/__pycache__", "learn/cases.*", "learn/cases-domain.db", ".env", ".cache",
+        ROOT, "/root/beluga", ignore=["**/.git", "**/__pycache__", "learn/cases.*", "learn/cases-domain*.db", ".env", ".cache",
                                       "learn/functionBeluga", "learn/head*.json"])  # no head: rollouts are planner-only
 
-    @app.function(image=image, cpu=1.0, memory=1024, timeout=3600, serialized=True)
+    @app.function(image=image, cpu=1.0, memory=1024, timeout=3600, serialized=True, max_containers=120)  # stays under the workspace limit
     def run(args):
         import sys
         sys.path[:0] = ["/root/beluga", "/root/beluga/kit", "/root/beluga/learn"]

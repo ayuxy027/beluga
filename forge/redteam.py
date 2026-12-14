@@ -10,7 +10,7 @@ from .domain import Domain
 FOUND = Path(__file__).with_name("redteam.json")
 
 
-def _family(entry):
+def _family(entry, module=__name__):
     spec = {}
     for key, value in entry["config"].items():
         if isinstance(value, int) and not isinstance(value, bool):
@@ -19,7 +19,7 @@ def _family(entry):
             spec[key] = (value * 0.85, min(value * 1.15, 1.0) if key in ("take", "top") else value * 1.15)
     spec["take"] = (1.0, 1.0)
     return type(entry["name"], (Domain,), {"SPEC": spec, "__doc__": f"Red team: lost {entry['lost']} points per negotiation.",
-                                            "__module__": __name__})
+                                            "__module__": module})
 
 
 if FOUND.exists():
