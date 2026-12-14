@@ -44,7 +44,7 @@ class Seller:
         given = message.get("round")
         self.turn = given if isinstance(given, int) and not isinstance(given, bool) else self.turn + 1
         raw, items, kind = message.get("items"), self._clean(message.get("items")), message.get("type")
-        if kind not in ("request", "counter", "accept", "walk_away", "message") and rows(items):
+        if kind not in ("request", "counter", "accept", "walk_away") and rows(items):  # read any message with lines
             kind = "counter" if self.basket else "request"  # unknown or missing type, but it carries lines
         self._listen(kind, items, raw if message.get("type") in ("request", "counter") else None)
         self._recognise(kind, message.get("text"))

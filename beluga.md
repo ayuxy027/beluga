@@ -268,7 +268,10 @@ LLM buyers decide.
   near its limit and leaves at round 3. In 174 counters to real LLM buyers, none walked; `SELLER_COUNTER_FROM=4`
   removes the risk.
 - **Protocol fuzzing** (`learn/fuzz.py`): 23 malformed or sloppy message cases, all handled.
-- **Invariant hunt** (`learn/hunt.py`): 270,000 random hostile negotiations (about 1.17 million seller replies) (malformed messages, prices above list or
+- **Invariant hunt** (`learn/hunt.py`) and **funny tests** (`learn/funny.py`): 350,000 hostile negotiations, over
+  1.3 million measured seller replies. The funny tests are 30,000 ten-turn negotiations of the strangest input we could
+  think of (emoji-only turns, "I want this" with no lines, Devanagari and full-width digits, "₹4,000/-", items as an
+  object, keys in another case, emoji SKUs, invisible characters, copied JSON or SQL, echoed offers). The hunt covers (malformed messages, prices above list or
   below the floor, NaN, junk lines, basket changes, injection text). 0 crashes, 0 violations, 0 offers below an
   acceptable bid, 0 rising prices, 0 unrequested items, 0 turn-1 walk-aways, 0 slow replies, 0 unstable replays.
   One known limitation remains: after a basket narrows and re-expands, the single price level can sit a few percent
@@ -317,6 +320,7 @@ LLM buyers decide.
 | `learn/redteam.py`, `learn/evolve.py`, `learn/evolve_report.py` | Red team: random search, then evolutionary search on Modal |
 | `learn/fuzz.py` | Protocol fuzzing |
 | `learn/hunt.py` | Invariant hunt: thousands of random hostile negotiations checked against eight invariants |
+| `learn/funny.py` | Funny tests: ten-turn negotiations of emoji, bare words, odd number formats and wrong shapes, same invariants |
 | `learn/cloud.py` | Runs any repo command in a Modal CPU container and copies chosen files back |
 | `forge/` | Scripted buyer families, including `domain.py` and `redteam.py`; `check.py` sanity check |
 | `problem/` | Measured failure modes of the core and the best move found for each |
