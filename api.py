@@ -185,8 +185,16 @@ DB.parent.mkdir(exist_ok=True)
 with sqlite3.connect(DB) as db:
     db.execute("create table if not exists runs (version text, buyer text, seed int, body text, primary key (version, buyer, seed))")
     db.execute("create table if not exists deals (at real, session text, items text, total int)")
-# Live sessions sell from their own stock, reserved atomically when a deal closes (benches use the untouched store).
+# Live sessions sell from their own stock: store stock minus every saved deal, so a restart cannot re-sell.
+# `python3 api.py --fresh-stock` clears the saved deals first (for a fresh demo). Benches use the untouched store.
+if "--fresh-stock" in sys.argv:
+    with sqlite3.connect(DB) as db:
+        db.execute("delete from deals")
 LIVE_STOCK = {s: r["stock"] for s, r in STORE.items()}
+with sqlite3.connect(DB) as db:
+    for (items,) in db.execute("select items from deals"):
+        for i in json.loads(items):
+            LIVE_STOCK[i["sku"]] = max(0, LIVE_STOCK.get(i["sku"], 0) - i["qty"])
 STOCK_LOCK = threading.Lock()
 
 
@@ -207,7 +215,7 @@ POOL = None
 # The seller's reasoning (its floor, its estimate of the buyer) is only for our own demo: off unless BELUGA_EXPLAIN=1.
 EXPLAIN = os.environ.get("BELUGA_EXPLAIN") == "1"
 ORIGINS = set(os.environ.get("BELUGA_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(","))
-MAX_SESSIONS, PER_CALLER, IDLE = 1000, 20, 30 * 60
+MAX_SESSIONS, PER_CALLER, IDLE, LIVE = 1000, 20, 30 * 60, 5 * 60  # LIVE: a game touched in the last 5 minutes is never evicted
 CALLS, BENCH = defaultdict(deque), threading.Lock()
 
 
@@ -319,8 +327,11 @@ class Handler(BaseHTTPRequestHandler):
                         SESSIONS.pop(k)  # idle for half an hour
                     caller = self.client_address[0]
                     mine = [k for k, v in SESSIONS.items() if v.owner == caller]
-                    if len(mine) >= PER_CALLER:  # one caller can only crowd out its own sessions
-                        SESSIONS.pop(min(mine, key=lambda k: SESSIONS[k].seen))
+                    if len(mine) >= PER_CALLER:  # a caller over its cap loses only its own idle or finished sessions
+                        spare = [k for k in mine if SESSIONS[k].done or now - SESSIONS[k].seen > LIVE]
+                        if not spare:
+                            return self._send(429, {"error": "too many live negotiations from this address; finish one first"})
+                        SESSIONS.pop(min(spare, key=lambda k: SESSIONS[k].seen))
                     if len(SESSIONS) >= MAX_SESSIONS:
                         done = [k for k, v in SESSIONS.items() if v.done]
                         if not done:
@@ -377,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
+    port = next((int(a) for a in sys.argv[1:] if a.isdigit()), 8787)
     print(f"Beluga API on http://127.0.0.1:{port}", flush=True)
     ThreadingHTTPServer.request_queue_size, ThreadingHTTPServer.daemon_threads = 256, True  # default backlog of 5 drops bursts
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
