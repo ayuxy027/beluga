@@ -17,11 +17,11 @@ const TOC: [string, string, string][] = [
   ['seller', 'habits', 'What LLM buyers do'],
   ['seller', 'counter', 'The missing move'],
   ['seller', 'designs', 'Every design, tested'],
-  ['seller', 'scripted', 'Scripted wins lie'],
+  ['seller', 'scripted', 'Scripted vs real buyers'],
   ['seller', 'pod', 'Pod, the learned head'],
   ['stress', 'models', 'Other buyer models'],
   ['stress', 'buyers', 'Every simulated buyer'],
-  ['stress', 'evolution', 'Bred to beat it'],
+  ['stress', 'evolution', 'Evolutionary red team'],
   ['stress', 'hostile', '350,000 hostile runs'],
   ['stress', 'fixed', 'Found and fixed'],
   ['stress', 'review', 'Reviewed, then attacked'],
@@ -88,7 +88,7 @@ export default function Research() {
             <Journey />
           </Section>
 
-          <Section id="compute" kicker="Compute" title="Heavy work on Modal, judging with real LLMs, a laptop that stays cool.">
+          <Section id="compute" kicker="Compute" title="The research ran on Modal; the seller runs on plain Python at no cost.">
             <div className="grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
               {[['2 × 230', 'judging jobs on Modal', 'each about 10 minutes, every turn of 20 negotiations per job'],
                 ['1.2 million', 'negotiations of evolution', '100,000 buyers, 6 scenarios, both sellers; up to 120 containers at once'],
@@ -117,7 +117,7 @@ export default function Research() {
             <Takeaway>Every remaining point was price: 68 of 82 GLM deals closed with the seller accepting a bid at 95–98% of the buyer&apos;s limit. Holding out was never on the menu.</Takeaway>
           </Section>
 
-          <Section id="counter" kicker="The missing move" title="Counter once, and nobody walked.">
+          <Section id="counter" kicker="The missing move" title="174 counters to LLM buyers; none walked away.">
             <div className="grid gap-4 md:grid-cols-2">
               <Figure title="174 counters to LLM buyers" note="Every one ended in a deal.">
                 {seen => <Stack seen={seen} parts={[['Accepted the counter', 63, 'blue'], ['Raised their bid', 111, 'ice'], ['Walked away', 0, 'bad']]} />}
@@ -150,14 +150,14 @@ export default function Research() {
             </Details>
           </Section>
 
-          <Section id="scripted" kicker="Scripted wins lie" title="What beats scripted buyers can lose to real ones.">
+          <Section id="scripted" kicker="Scripted vs real buyers" title="What beats scripted buyers can lose to real ones.">
             <Figure title="The same designs, on the red team and on LLM buyers" note="Gain over the planner. Red team: 960 scripted negotiations. LLM: the paired referee, seed 77.">
               {seen => <Dumbbell seen={seen} />}
             </Figure>
             <Takeaway>The free-moving head learned the scripted buyers&apos; exact thresholds. The veto keeps 94% of the counter&apos;s LLM gain and cuts its red-team loss from −3.05 to −0.52. So the rule is: ship only what wins against LLM buyers.</Takeaway>
           </Section>
 
-          <Section id="pod" kicker="Pod, the learned head" title="A head that can only say no.">
+          <Section id="pod" kicker="Pod, the learned head" title="Pod can only veto the counter.">
             <div className="grid gap-4 md:grid-cols-3">
               {[['Labels', 'A judge replays every negotiation with each legal move and scores them with the official scorer. 32,482 judged turns.'],
                 ['Decision', 'The 40 nearest measured cases on 27 features. Vetoes the counter only when it loses by more than one standard error.'],
@@ -169,7 +169,7 @@ export default function Research() {
 
           <Part name="Stress testing" />
 
-          <Section id="models" kicker="Other buyer models" title="Different models, prompts we didn't write, same result.">
+          <Section id="models" kicker="Other buyer models" title="Other models and outside prompts: every feasible deal closed.">
             <Figure title="Share of the best possible score, by the model playing the buyer" note="Outside personas: five personalities written by an independent agent, never seen by us (stonewall, procurement, pressure, sentimental, cherrypicker). Claude: live through the HTTP API with secret limits, one negotiation per personality.">
               {() => <Table head={['Buyer', 'Negotiations', 'Share of best', 'Against the kit\'s example seller']} rows={[
                 ['GLM 5.3 Flash, paired referee', '360', '92%', ''],
@@ -190,7 +190,7 @@ export default function Research() {
             </Figure>
           </Section>
 
-          <Section id="evolution" kicker="Bred to beat it" title="Evolution found attackers. None look like an LLM.">
+          <Section id="evolution" kicker="Evolutionary red team" title="Evolved attackers hurt the seller; none behave like an LLM buyer.">
             <Figure title="Mean and 90th-percentile loss of 100,000 evolved buyers, by generation" note="Confirmed attacks refuse before round 6, bid lower 20–30% of the time and quit from round 3.">
               {seen => <EvolveChart seen={seen} />}
             </Figure>
@@ -234,7 +234,7 @@ export default function Research() {
             </div>
           </Section>
 
-          <Section id="review" kicker="Reviewed, then attacked" title="Five reviewers. A skeptic for every finding.">
+          <Section id="review" kicker="Reviewed, then attacked" title="Five reviewers; every finding checked by a skeptic.">
             <div className="grid gap-4 md:grid-cols-2">
               <List title="Confirmed and fixed" ok items={['The first head voted “keep” 77% of the time', 'It was tuned in-family; now validated across families', 'The head could undo the cooperative guard', 'Unreadable first messages got a walk, not a question']} />
               <List title="Checked and refuted" items={['Buyers bidding above their limit', "A winner's curse in the labels", 'Snub counting errors', 'The held-bid fallback']} />
