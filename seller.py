@@ -1,3 +1,4 @@
+import math
 import os
 
 import head
@@ -63,6 +64,23 @@ class Seller:
         move = self._decide()
         if not self.ledger or self.ledger[-1]["turn"] != self.turn:
             self._note("planner", f"expected-score move: {move['type']}")
+        return self._reserved(move)
+
+    def _reserved(self, move):
+        """The store's reserve, enforced on every reply whatever produced it (planner, rules, persona play, counter):
+        nothing is offered or accepted below RESERVE x list. Off (0) by default: the policy floor alone applies."""
+        if not RESERVE or not self.basket:
+            return move
+        least = {s: min(self.shop.store[s]["price"], max(self.shop.floors[s], math.ceil(RESERVE * self.shop.store[s]["price"])))
+                 for s in self.shop.store}
+        if move["type"] == "accept" and isinstance(self.bid, list) and \
+                any(i.get("unit_price", 0) < least.get(i.get("sku"), 0) for i in self.bid if isinstance(i, dict)):
+            move = {"type": "offer", "items": [{"sku": s, "qty": q, "unit_price": least[s]} for s, q in self.basket.items()], "text": ""}
+        if move["type"] == "offer":
+            items = [dict(i, unit_price=max(i["unit_price"], least[i["sku"]])) for i in move["items"]]
+            total = sum(i["qty"] * i["unit_price"] for i in items)
+            self.offer = self.offer_share = total / self.shop.listed({i["sku"]: i["qty"] for i in items})
+            move = {"type": "offer", "items": items, "text": f"I can offer these items for ₹{total:,} in total. {self.note}".strip()}
         return move
 
     def _clean(self, items):
@@ -221,8 +239,6 @@ class Seller:
         firm = bool(FIRM and stalled and self.turn < self.rounds - 1)
         bid_level = shop.fit(basket, self.belief.best * shop.listed(basket)) or 0.0 if self.belief else 0.0
         slowest = self.cap - FIRM * max(0.0, self.cap - bid_level) if firm else 0.0
-        if RESERVE and bid_ok and shop.offered(self.bid, basket) is not None and shop.offered(self.bid, basket) < RESERVE * shop.listed(basket):
-            bid_ok = False  # below the store's reserve: never accepted
         takes = bid_ok and not stale and shop.profit(self.bid) / potential >= score
         if takes and firm and shop.profit(self.bid) < shop.profit(shop.quote(basket, slowest)):
             takes = False  # a stalled buyer is not accepted early: we step down to it instead
@@ -248,7 +264,7 @@ class Seller:
             self.countered = True
             self._note("rule", "acceptable bid: countered once, 30% of the way back to our last offer")
             return self._offer(basket, counter) or {"type": "accept", "text": "Agreed. Thank you."}
-        if choice == 7 or (choice is None and takes):
+        if (choice == 7 and bid_ok) or (choice is None and takes):
             return {"type": "accept", "text": "Agreed. Thank you."}
         if choice == 8 or (choice is None and score <= 0 and self.turn >= self.rounds):
             return {"type": "walk_away", "text": "We can't agree on a price, so I'll stop here. Thank you."}
@@ -277,8 +293,6 @@ class Seller:
                     if r["sku"] in basket and money(r.get("unit_price")):
                         each.setdefault(r["sku"], min(r["unit_price"], shop.store[r["sku"]]["price"]))
                 self.lift = {s: min(each[s], self.units.get(s, each[s])) for s in basket if s in each}
-        if RESERVE:
-            level = max(level, shop.fit(basket, RESERVE * shop.listed(basket)) or 0.0)
         if bid_ok and not stale and shop.profit(shop.quote(basket, level)) <= shop.profit(self.bid) and not (firm and shop.profit(self.bid) < shop.profit(shop.quote(basket, slowest))):
             self._note("rule", "the buyer's standing bid is worth at least our planned offer, so we accept it")
             return {"type": "accept", "text": "Agreed. Thank you."}
@@ -299,6 +313,10 @@ class Seller:
 
     def _offer(self, basket, level):
         items = self.shop.quote(basket, level)
+        if RESERVE:  # the store reserve is a hard minimum, and every offer path passes through here:
+            for i in items:  # persona play, the counter, the planner and the rules alike
+                reserve = math.ceil(RESERVE * self.shop.store[i["sku"]]["price"])
+                i["unit_price"] = min(self.shop.store[i["sku"]]["price"], max(i["unit_price"], reserve))
         lift, self.lift = self.lift or {}, None
         for i in items:  # never below what the buyer stated for this line, never above our own earlier price for it
             i["unit_price"] = max(i["unit_price"], int(lift.get(i["sku"], 0)))

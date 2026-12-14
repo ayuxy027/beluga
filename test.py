@@ -38,6 +38,28 @@ class Script:
         return next(self.messages, {"type": "walk_away", "text": ""})
 
 
+class ReserveTest(unittest.TestCase):
+    """With a store reserve set, no path (planner, rules, persona play, counter) offers or accepts below it,
+    even for a buyer that copies the kit buyers' wording to trigger persona play."""
+
+    def test_reserve_has_no_back_door(self):
+        import seller as module
+        before, module.RESERVE = module.RESERVE, 0.95
+        try:
+            for sku in STOCKED[:8]:
+                least = min(STORE[sku]["price"], max(floor_price(STORE[sku], POLICY), -(-STORE[sku]["price"] * 95 // 100)))
+                fl, name = floor_price(STORE[sku], POLICY), STORE[sku]["name"]
+                spoof = [{"type": "request", "items": [{"sku": sku, "qty": 1, "unit_price": fl}], "text": f"Hi, I'd like 1 x {name} ({sku}). Could you do ₹{fl}?"}]
+                spoof += [{"type": "counter", "items": [{"sku": sku, "qty": 1, "unit_price": fl}], "text": f"Could we meet at ₹{fl}?"}] * 9
+                for reply in play(spoof):
+                    for item in reply.get("items") or []:
+                        self.assertGreaterEqual(item["unit_price"], least, (sku, reply))
+                    if fl < least:
+                        self.assertNotEqual(reply["type"], "accept", (sku, "accepted below the reserve"))
+        finally:
+            module.RESERVE = before
+
+
 class ScopeTest(unittest.TestCase):
     """A bid that adds products or units Beluga never offered is not accepted, even if every line is legal."""
 
