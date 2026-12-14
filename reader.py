@@ -37,16 +37,16 @@ READ = ("You turn a buyer's message to a shop into order lines. Use only product
         "(ek=1, do=2, teen=3, char=4, paanch=5, sau=100, hazaar=1000, 'mein' means 'for'). "
         "Include only the products the message asks for. Set understood to false if you cannot tell which product is meant.")
 EXAMPLE = '{"understood": true, "lines": [{"sku": "<sku from the list>", "qty": 1, "unit_price": null, "total_price": null}]} (fill in the real values from the message)'
-AMOUNT = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|hazaar|hazar)?\b", re.I)
 
 
 EACH = re.compile(r"\b(each|per|apiece|piece|pc|pcs|ka|ki|har)\b|@|/\s*pc", re.I)
-TOTAL = re.compile(r"\b(total|both|all|together|mein|me|for the two|for two|for all)\b", re.I)
-COUNT = {"one": 1, "ek": 1, "a": 1, "an": 1, "two": 2, "do": 2, "both": 2, "pair": 2, "three": 3, "teen": 3, "four": 4,
+TOTAL = re.compile(r"\b(total|both|all|together|mein|me|dono|for the two|for two|for all)\b", re.I)
+COUNT = {"one": 1, "ek": 1, "a": 1, "an": 1, "two": 2, "do": 2, "both": 2, "dono": 2, "pair": 2, "three": 3, "teen": 3, "four": 4,
          "char": 4, "chaar": 4, "five": 5, "paanch": 5, "panch": 5}
 
 
-ENGLISH_DO = {"can", "you", "will", "could", "would", "i", "we", "please", "to", "let", "don", "should", "pls"}
+ENGLISH_DO = {"can", "you", "will", "could", "would", "i", "we", "please", "to", "let", "don", "should", "pls",
+              "de", "kar", "le", "bata", "dikha", "bhej", "rakh", "chala", "dena", "karo"}  # Hindi "de do" = give, not two
 
 
 def quantity(text):
@@ -55,7 +55,7 @@ def quantity(text):
     for k, w in enumerate(words):
         if w not in COUNT or w in ("a", "an"):
             continue
-        if k + 1 < len(words) and words[k + 1] in SCALES:  # "paanch sau", "two thousand": an amount, not a count
+        if k + 1 < len(words) and (words[k + 1] in SCALES or WORDS.get(words[k + 1], 0) >= 10):  # "paanch sau", "five ninety": an amount
             continue
         if w == "do" and ((k and words[k - 1] in ENGLISH_DO) or (k + 1 < len(words) and words[k + 1] in {"the", "it", "this", "that", "me", "us", "a", "an"})):
             continue
@@ -65,7 +65,8 @@ def quantity(text):
 
 def price_from_words(text, qty, list_price):
     """(unit price, how it was read) from the amounts written in the message, or (None, reason). Code reads numbers, not the model."""
-    found = sorted(a for a in amounts(text) if a >= list_price * 0.02)  # stray digits and quantities are not prices
+    every = amounts(text)
+    found = sorted(a for a in every if a >= list_price * 0.02 and not (a == qty and len(every) > 1))  # stray digits and the count are not prices
     if not found:
         return None, "no price in the message"
     if len(found) == 2 and qty > 1 and found[1] == found[0] * qty:
@@ -80,21 +81,76 @@ def price_from_words(text, qty, list_price):
     return value, "per unit"
 
 
-UNITS = {"ek": 1, "one": 1, "do": 2, "two": 2, "teen": 3, "three": 3, "char": 4, "chaar": 4, "four": 4, "paanch": 5, "panch": 5,
-         "five": 5, "chhe": 6, "six": 6, "saat": 7, "seven": 7, "aath": 8, "eight": 8, "nau": 9, "nine": 9, "das": 10, "ten": 10}
-SCALES = {"sau": 100, "hundred": 100, "hazaar": 1000, "hazar": 1000, "thousand": 1000}
+# Number words: English, Hindi/Hinglish and hybrids ("eight hundred and 21", "dedh hazaar", "twelve hundred").
+WORDS = {w: k for k, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+                                    "fifteen sixteen seventeen eighteen nineteen".split())}
+WORDS.update({w: 10 * k for k, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)})
+WORDS.update({"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "chhah": 6, "saat": 7,
+              "aath": 8, "nau": 9, "das": 10, "gyarah": 11, "barah": 12, "baarah": 12, "terah": 13, "chaudah": 14, "pandrah": 15,
+              "solah": 16, "satrah": 17, "atharah": 18, "unnis": 19, "bees": 20, "pachees": 25, "pachchees": 25, "tees": 30,
+              "chalees": 40, "chaalis": 40, "pachaas": 50, "pachas": 50, "sattar": 70, "assi": 80, "nabbe": 90,
+              "dedh": 1.5, "dhai": 2.5, "dhaai": 2.5})
+SCALES = {"hundred": 100, "sau": 100, "thousand": 1000, "hazaar": 1000, "hazar": 1000, "k": 1000, "lakh": 100000, "lac": 100000}
+MODS = {"saade": 0.5, "sade": 0.5, "sava": 0.25, "sawa": 0.25, "paune": -0.25}
+TOKEN = re.compile(r"(?<![a-z\d])(?<!\d\.)\d[\d,]*(?:\.\d+)?(?![\d]*\s*(?:%|percent))|[a-z]+", re.I)
 
 
 def amounts(text):
-    """Every amount written in the message: 4000, 4,000, ₹3,999, 4k, 4 hazaar, paanch hazaar, teen sau."""
+    """Every amount written in the message: 4000, 4,000, ₹3,999/-, 4k, 1.2k, eight hundred and twenty one, eight
+    hundred and 21, twelve hundred, paanch hazaar, dedh hazaar, saade teen sau. Product codes and percentages are not
+    amounts, and a lone small number word ("one", "do") is a count, not a price."""
     out = set()
-    for num, scale in AMOUNT.findall(text):
-        value = float(num.replace(",", ""))
-        out.add(round(value * (1000 if scale else 1)))
-    words = re.findall(r"[a-z]+", text.lower())
-    for a, b in zip(words, words[1:]):
-        if a in UNITS and b in SCALES:
-            out.add(UNITS[a] * SCALES[b])
+    total = current = 0.0
+    seen = digit = scaled = after_scale = False
+    mod = 0.0
+    prev = ""
+
+    def close(keep_mod=False):
+        nonlocal total, current, seen, digit, scaled, after_scale, mod
+        value = total + current
+        if seen and (digit or scaled or value >= 20):
+            out.add(round(value))
+        total = current = 0.0
+        seen = digit = scaled = after_scale = False
+        mod = mod if keep_mod else 0.0
+
+    for tok in TOKEN.findall(re.sub(r"\b(rs|inr)(?=\d)", r"\1 ", text.lower())):
+        if tok[0].isdigit():
+            v = float(tok.replace(",", ""))
+            if seen and after_scale and v < (100 if current == 0 and total == 0 else 1000) and (current % 100 == 0):
+                current += v  # "eight hundred and 21", "1 thousand 200"
+            else:
+                close(keep_mod=True)
+                current = v
+            seen, digit, after_scale = True, True, False
+        elif tok in WORDS:
+            v = WORDS[tok]
+            if seen and not after_scale and not digit and prev in WORDS and v >= 10 and (10 <= current <= 99 or 1 <= current <= 9):
+                current = current * 100 + v  # "eighteen fifty" = 1850, "six fifty" = 650, "nine ninety nine" = 999
+            elif seen and (after_scale or prev == "and" or (current % 10 == 0 and current >= 20 and v < 10 and prev in WORDS)):
+                current += v  # "hundred and twenty one", "twenty one"
+            else:
+                close(keep_mod=True)
+                current = v
+            seen, after_scale = True, False
+        elif tok in SCALES:
+            n = (current or 1) + mod
+            mod = 0.0
+            if SCALES[tok] == 100:
+                current = n * 100
+            else:
+                total += n * SCALES[tok]
+                current = 0
+            seen = scaled = after_scale = True
+        elif tok in MODS:
+            close()
+            mod, seen = MODS[tok], False
+        elif tok == "and" and seen:
+            pass
+        else:
+            close()
+        prev = tok
+    close()
     return out
 
 
