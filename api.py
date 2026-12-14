@@ -1,0 +1,210 @@
+"""HTTP API for Beluga: play a negotiation live, or watch Beluga negotiate with a scripted buyer.
+
+    python3 api.py [port]          # default 8787; standard library only
+
+GET  /api/catalog                      sellable products (sku, name, category, price, stock)
+GET  /api/buyers                       scripted buyers that can be watched
+POST /api/session                      start a live negotiation; returns {"id"}
+POST /api/session/<id>/message         a buyer message {"type", "items", "text"}; returns Beluga's reply and its reasoning
+POST /api/watch                        {"buyer", "seed"}: a whole negotiation with a scripted buyer, turn by turn
+
+Live play follows the evaluation harness: the buyer opens, the seller gets at most max_rounds replies, a buyer
+accept closes on the seller's last offer, a seller accept closes on the buyer's last bid, and the store's policy
+and stock are checked on every line.
+"""
+import json
+import random
+import sys
+import threading
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path[:0] = [str(ROOT), str(ROOT / "kit"), str(ROOT / "learn")]
+import judge
+import seller as beluga
+from bench import ceiling
+from evaluate import score_one
+from harness import load_policy, load_store, run_negotiation
+
+STORE, POLICY = load_store(), load_policy()
+SHOP = beluga.Seller(STORE, POLICY).shop
+SESSIONS, LOCK = {}, threading.Lock()
+WATCHABLE = [n for n in judge.families() if n.startswith(("kit.", "crowd.", "domain."))]
+
+
+def catalog():
+    return [{"sku": s, "name": r["name"], "category": r["category"], "price": r["price"], "stock": r["stock"]}
+            for s, r in sorted(STORE.items()) if r["stock"] > 0 and SHOP.floors[s] <= r["price"]]
+
+
+def total(items):
+    return sum(i["qty"] * i["unit_price"] for i in items or [] if isinstance(i, dict) and isinstance(i.get("qty"), int)
+               and isinstance(i.get("unit_price"), (int, float)))
+
+
+def view(seller, turn):
+    """What Beluga thought on this turn: the deciding layer and reason, and its belief about the buyer's limit."""
+    notes = [e for e in seller.ledger if e["turn"] == turn]
+    out = {"layer": notes[-1]["layer"] if notes else "planner", "why": [e["why"] for e in notes]}
+    b = seller.belief
+    if b is not None and b.bids:
+        try:
+            guesses = sorted(seller.belief.guesses(), key=lambda g: g.limit)
+        except ValueError:
+            guesses = []
+        if guesses:
+            cum, low, high = 0.0, None, None
+            for g in guesses:
+                cum += g.weight
+                low = g.limit if low is None and cum >= 0.1 else low
+                high = g.limit if high is None and cum >= 0.9 else high
+            out["belief"] = {"mean": round(sum(g.weight * g.limit for g in guesses), 4), "low": round(low, 4),
+                             "high": round(high, 4), "floor": round(b.floor, 4), "best_bid": round(b.best, 4)}
+    return out
+
+
+def share(items):
+    rows = [i for i in items or [] if isinstance(i, dict) and i.get("sku") in STORE and isinstance(i.get("qty"), int)]
+    listed = sum(STORE[i["sku"]]["price"] * i["qty"] for i in rows)
+    return round(total(rows) / listed, 4) if listed else None
+
+
+def outcome(deal, basket):
+    """Deal summary: total, and the share of the list-price profit kept."""
+    if not deal:
+        return None
+    profit = sum(i["qty"] * (i["unit_price"] - STORE[i["sku"]]["cost"]) for i in deal)
+    potential = sum(i["qty"] * (STORE[i["sku"]]["price"] - STORE[i["sku"]]["cost"]) for i in deal)
+    return {"total": total(deal), "margin_kept": round(profit / potential, 4) if potential > 0 else 0.0,
+            "share_of_list": share(deal)}
+
+
+class Session:
+    def __init__(self):
+        self.seller, self.round, self.offer, self.bid, self.done = beluga.Seller(STORE, POLICY), 0, None, None, None
+        self.seller.start(str(uuid.uuid4()))
+
+    def message(self, msg):
+        if self.done:
+            return {"done": self.done}
+        kind = msg.get("type")
+        self.round += 1
+        if kind == "walk_away":
+            self.done = {"ended": "buyer_walked"}
+            return {"done": self.done}
+        if kind == "accept" and self.offer:
+            self.done = {"ended": "deal", "deal": outcome(self.offer, self.offer)}
+            return {"done": self.done}
+        if kind in ("request", "counter") and isinstance(msg.get("items"), list) and msg["items"] and \
+                all(isinstance(i, dict) and "unit_price" in i for i in msg["items"]):
+            self.bid = msg["items"]
+        if self.round > POLICY["max_rounds"]:
+            self.done = {"ended": "deadlock"}
+            return {"done": self.done}
+        reply = self.seller.respond(json.loads(json.dumps(dict(msg, round=self.round))))
+        out = {"round": self.round, "max_rounds": POLICY["max_rounds"], "reply": reply, "offer_share": share(reply.get("items")),
+               "bid_share": share(msg.get("items")), **view(self.seller, self.seller.turn)}
+        if reply["type"] == "offer":
+            self.offer = reply["items"]
+        elif reply["type"] == "accept":
+            self.done = {"ended": "deal", "deal": outcome(self.bid, self.bid)}
+        elif reply["type"] == "walk_away":
+            self.done = {"ended": "seller_walked"}
+        out["done"] = self.done
+        return out
+
+
+class Recorder:
+    """Wraps the seller during a watched negotiation and keeps what it thought on every turn."""
+
+    def __init__(self, seller):
+        self.seller, self.turns = seller, []
+
+    def start(self, negotiation_id):
+        self.seller.start(negotiation_id)
+
+    def respond(self, message):
+        reply = self.seller.respond(message)
+        self.turns.append({"round": message.get("round"), "bid_share": share(message.get("items")),
+                           "offer_share": share(reply.get("items")), **view(self.seller, self.seller.turn)})
+        return reply
+
+
+def watch(buyer, seed):
+    if buyer not in WATCHABLE:
+        raise ValueError(f"unknown buyer {buyer!r}")
+    cls, cases = judge.cases(buyer, seed, 1)
+    case = cases[0]
+    rec = Recorder(beluga.Seller(STORE, POLICY))
+    result = run_negotiation(rec, cls(case, STORE, random.Random(case["seed"])), STORE, POLICY, case["id"])
+    s = score_one(result, case, STORE, POLICY)
+    return {"buyer": buyer, "seed": seed, "transcript": result["transcript"], "turns": rec.turns, "ended": result["ended"],
+            "deal": outcome(result["deal"], result["deal"]), "score": round(100 * s["score"], 2),
+            "best": round(100 * ceiling(case, STORE, POLICY), 2), "limit": case["reservation"],
+            "violations": len(result["violations"])}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        for k, v in (("Access-Control-Allow-Origin", "*"), ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
+                     ("Access-Control-Allow-Headers", "Content-Type")):
+            self.send_header(k, v)
+        self.end_headers()
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 1_000_000:
+            raise ValueError("body too large")
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        if self.path == "/api/catalog":
+            return self._send(200, catalog())
+        if self.path == "/api/buyers":
+            return self._send(200, WATCHABLE)
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        try:
+            body = self._body()
+            if self.path == "/api/session":
+                with LOCK:
+                    if len(SESSIONS) > 1000:
+                        SESSIONS.pop(next(iter(SESSIONS)))
+                    sid = uuid.uuid4().hex
+                    SESSIONS[sid] = Session()
+                return self._send(200, {"id": sid})
+            parts = self.path.strip("/").split("/")
+            if len(parts) == 4 and parts[:2] == ["api", "session"] and parts[3] == "message":
+                session = SESSIONS.get(parts[2])
+                if session is None:
+                    return self._send(404, {"error": "no such session"})
+                if not isinstance(body, dict):
+                    raise ValueError("message must be an object")
+                return self._send(200, session.message(body))
+            if self.path == "/api/watch":
+                return self._send(200, watch(str(body.get("buyer")), int(body.get("seed", 1))))
+            self._send(404, {"error": "not found"})
+        except (ValueError, TypeError) as e:
+            self._send(400, {"error": str(e)})
+
+    def log_message(self, *args):
+        pass
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8787
+    print(f"Beluga API on http://127.0.0.1:{port}", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

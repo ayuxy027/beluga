@@ -291,6 +291,8 @@ LLM buyers decide.
 | `head.py` | Pod |
 | `signals.py` | Optional decision-model client for the buyer's text |
 | `show.py` | Replays one negotiation and prints every move with its layer and reason |
+| `api.py` | HTTP API (standard library): live negotiation sessions and watched runs, with each move's layer, reason and belief |
+| `web/` | Web app (Next.js): watch Beluga negotiate or negotiate with it yourself, with the reasoning and price chart beside the chat |
 | `test.py` | Safety, honesty and fairness tests |
 | `bench.py`, `crowd.py` | Scripted benchmarks against the best possible score |
 | `llm.py`, `shopper.py`, `trial.py` | LLM buyers and the paired referee |
@@ -313,6 +315,7 @@ python3 learn/fuzz.py                              # protocol fuzzing
 python3 show.py kit.manipulator 0 neg-006          # one negotiation, every move explained
 python3 learn/judge.py exploit.LastRoundSqueeze 21 neg-003    # measured best move at every turn
 python3 trial.py glm 120 77                        # LLM referee (needs OPENROUTER_API_KEY)
+python3 api.py & (cd web && bun install && bun run dev)   # the web app on http://localhost:3000
 ```
 
 ---

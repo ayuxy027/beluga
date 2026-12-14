@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #f6f7f9;
+  --color-ink: #141a21;
+  --color-muted: #657182;
+  --color-line: #e4e8ed;
+  --color-accent: #1f5fa8;
+  --color-accent-soft: #e7f0fa;
+  --color-bid: #c47a12;
+  --color-good: #1d8a5b;
+  --color-bad: #c0392b;
+  --font-sans: ui-sans-serif, -apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+@layer components {
+  .input { @apply h-9 rounded-md border border-line bg-white px-3 text-sm text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:bg-canvas disabled:text-muted; }
+  .btn { @apply h-9 rounded-md border border-line bg-white px-4 text-sm font-medium text-ink shadow-sm transition hover:bg-canvas disabled:opacity-50; }
+  .btn-primary { @apply h-9 rounded-md bg-ink px-4 text-sm font-medium text-white shadow-sm transition hover:bg-ink/85 disabled:opacity-50; }
+}
