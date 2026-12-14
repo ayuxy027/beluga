@@ -206,20 +206,20 @@ function Handled() {
 }
 
 function Lane({ row, f, live }: { row: number; f: number; live: boolean }) {
-  const y = 620 + row * 330, cx = 960, gap = 440, speed = 11
+  const y = 620 + row * 330, cx = 960, gap = 600, speed = 12
   const items = row === 0 ? LANE : [...LANE.slice(row > 0 ? 3 : 6), ...LANE.slice(0, row > 0 ? 3 : 6)]
   return (
     <>
       <div style={{ position: 'absolute', left: -1200, right: -1200, top: y - 4, height: 8, background: 'rgba(255,255,255,0.12)', borderRadius: 4 }} />
       {live && items.map(([e, verdict, col], k) => {
-        const x = 1250 + k * gap - (f + row * 23) * speed
-        if (x > 2300 || x < -900) return null
+        const x = 1250 + k * gap - (f - (row === 0 ? 0 : 110)) * speed + (row === 0 ? 0 : row * 300)
+        if (x > 2400 || x < -400) return null
         const d = x - cx // > 0: still coming in; < 0: handled, leaving as a verdict
         const into = Math.max(0, Math.min(1, d / 120)), outp = Math.max(0, Math.min(1, -d / 110))
         return d > 0
           ? <div key={k} style={{ position: 'absolute', left: x, top: y, transform: `translate(-50%,-50%) scale(${0.35 + 0.65 * into}) rotate(${Math.sin((f + k * 9) / 5) * 10}deg)`, fontFamily: emoji, fontSize: 124 }}>{e}</div>
           : <div key={k} style={{ position: 'absolute', left: x, top: y, transform: `translate(-50%,-50%) scale(${outp}) rotate(${k % 2 ? 3 : -3}deg)`, background: col, color: C.ink,
-              borderRadius: 22, border: `5px solid ${C.white}`, padding: '12px 22px', fontSize: 36, fontWeight: 800, whiteSpace: 'nowrap', letterSpacing: '-0.02em', boxShadow: '0 16px 30px -14px rgba(0,0,0,.6)' }}>
+              borderRadius: 22, border: `5px solid ${C.white}`, padding: '10px 20px', fontSize: 32, fontWeight: 800, whiteSpace: 'nowrap', letterSpacing: '-0.02em', boxShadow: '0 16px 30px -14px rgba(0,0,0,.6)' }}>
               <span style={{ fontFamily: emoji, marginRight: 10 }}>{e}</span>{verdict}
             </div>
       })}
