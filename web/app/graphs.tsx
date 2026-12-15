@@ -5,12 +5,12 @@ import type { ReactNode } from 'react'
 
 // All numbers are measured: outputs/referee.txt, outputs/results.txt, .cache/evolve/log.txt.
 const RUNS = [
-  { run: 'Seed 77', model: 'GLM', beluga: 50.15, core: 49.32, best: 53.31 },
-  { run: 'Seed 77', model: 'Qwen', beluga: 49.08, core: 48.56, best: 54.16 },
-  { run: 'Seed 78', model: 'GLM', beluga: 58.18, core: 57.35, best: 63.67 },
-  { run: 'Seed 78', model: 'Qwen', beluga: 52.74, core: 52.22, best: 60.76 },
-  { run: 'Seed 79', model: 'GLM', beluga: 55.23, core: 54.58, best: 61.47 },
-  { run: 'Seed 79', model: 'Qwen', beluga: 54.51, core: 54.10, best: 61.37 },
+  { run: 'Seed 77', model: 'GLM', beluga: 50.15, core: 49.32, best: 53.31, share: 0.941 },
+  { run: 'Seed 77', model: 'Qwen', beluga: 49.08, core: 48.56, best: 54.16, share: 0.906 },
+  { run: 'Seed 78', model: 'GLM', beluga: 58.18, core: 57.35, best: 63.67, share: 0.914 },
+  { run: 'Seed 78', model: 'Qwen', beluga: 52.74, core: 52.22, best: 60.76, share: 0.868 },
+  { run: 'Seed 79', model: 'GLM', beluga: 55.23, core: 54.58, best: 61.47, share: 0.899 },
+  { run: 'Seed 79', model: 'Qwen', beluga: 54.51, core: 54.10, best: 61.37, share: 0.888 },
 ]
 const GAINS = [
   { run: 'Seed 77', gain: 0.73, lo: 0.55, hi: 0.92 },
@@ -128,7 +128,7 @@ function ShareChart({ seen }: { seen: boolean }) {
   return (
     <div className="space-y-2.5">
       {RUNS.map((r, k) => {
-        const share = r.beluga / r.best, core = r.core / r.best
+        const share = r.share, core = r.core / r.best  // the referee's own share, not one re-derived from rounded scores
         return (
           <div key={k} className="grid grid-cols-[88px_1fr_52px] items-center gap-3 text-xs">
             <span className="text-muted">{r.run}, {r.model}</span>
@@ -220,7 +220,7 @@ function ModelBars({ seen }: { seen: boolean }) {
   return (
     <div className="space-y-2.5">
       {MODELS.map(([name, how, n, share], k) => (
-        <div key={name + how} className="grid grid-cols-[minmax(0,280px)_1fr_64px] items-center gap-4 text-sm">
+        <div key={name + how} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_52px] items-center gap-3 text-sm sm:grid-cols-[minmax(0,280px)_1fr_64px] sm:gap-4">
           <span className="truncate"><b className="font-medium">{name}</b> <span className="text-faint">{how}, {n}</span></span>
           <div className="h-6 overflow-hidden rounded-md bg-quiet">
             <div className={`h-full rounded-md ${name.startsWith('Claude') ? 'bg-ice' : 'bg-primary'} ${ease}`}

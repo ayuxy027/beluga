@@ -44,10 +44,12 @@ class Seller:
         self.signals = {}
         self.asked, self.heard, self.shown, self.offer_share = {}, [], {}, 1.0
         self.countered = False
+        self.trace = {}
 
     def respond(self, message):
         message = message if isinstance(message, dict) else {}
         given = message.get("round")
+        self.trace = {}  # what the engine computed this turn, for the demo's explanations; never read by a decision
         self.turn = given if isinstance(given, int) and not isinstance(given, bool) else self.turn + 1
         raw, items, kind = message.get("items"), self._clean(message.get("items")), message.get("type")
         if kind not in ("request", "counter", "accept", "walk_away") and rows(items):  # read any message with lines
@@ -251,8 +253,16 @@ class Seller:
         # the head may not override the cooperative guard (it would cut or accept below the guarded price)
         state = self._state(basket, level, score, potential, matched, guesses)
         choice = None if guard is not None else self.steer(state, allowed) or None
+        listed = shop.listed(basket)
+        self.trace = {"plan_share": sum(i["qty"] * i["unit_price"] for i in shop.quote(basket, level)) / listed,
+                      "plan_score": score, "p_yes": state[19], "p_leave": state[18], "p_below_floor": state[17],
+                      "limit_mean": state[15], "limit_spread": state[16], "loose": state[20], "trimmed": basket != self.basket,
+                      "bid_ok": bid_ok, "takes": takes, "counter": counter is not None, "guard": guard is not None,
+                      "stated": None if stated is None else stated / listed}
         if VETO and counter is not None and HEAD is not None:
             est = HEAD.estimate(state, 11)
+            if est:
+                self.trace["pod"] = {"mean": est[0], "se": est[1], "n": est[2], "veto": est[0] + VETO_Z * est[1] < 0}
             if est and est[0] + VETO_Z * est[1] < 0:
                 self._note("head", f"counter vetoed: mean gain {est[0]:+.3f} over {est[2]} nearest judged turns")
                 counter = None

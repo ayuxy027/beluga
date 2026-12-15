@@ -1,8 +1,11 @@
 """HTTP API for Beluga: play a negotiation live, or watch Beluga negotiate with a scripted buyer.
 
-    python3 api.py [port]          # default 8787; standard library only
+    python3 api.py [port]          # default 8787; standard library only. Precomputes every bench in the background
+    python3 api.py --warm          # precompute every bench and the landing page's chart, then exit
+    Flags: --fresh-stock (clear saved deals), --no-warm (skip the background precompute)
 
 GET  /api/catalog                      sellable products (sku, name, category, price, stock)
+GET  /api/prices                       list price of every product, in stock or not
 GET  /api/buyers                       scripted buyers that can be watched
 POST /api/session                      start a live negotiation; returns {"id"}
 POST /api/session/<id>/message         a buyer message {"type", "items", "text"}; returns Beluga's reply. Add ?explain=1
@@ -10,6 +13,7 @@ POST /api/session/<id>/message         a buyer message {"type", "items", "text"}
 POST /api/watch                        {"buyer", "seed"}: a whole negotiation with a scripted buyer, turn by turn
 POST /api/bench                        {"buyers": [...], "seeds": n}: many negotiations in parallel, as price paths and scores
 GET  /api/reader                       the reader's models and spend
+GET  /api/status                       the seller version and how far the start-up precompute has got
 POST /api/explain                      {"facts"}: a plain-language explanation of a move Beluga has already made
 POST /api/read                         {"text", "on_table": {sku: qty}}: a typed bid as order lines, for the person to confirm
 
@@ -74,11 +78,38 @@ def view(seller, turn):
                 high = g.limit if high is None and cum >= 0.9 else high
             out["belief"] = {"mean": round(sum(g.weight * g.limit for g in guesses), 4), "low": round(low, 4),
                              "high": round(high, 4), "floor": round(b.floor, 4), "best_bid": round(b.best, 4)}
+    t = getattr(seller, "trace", None) or {}
+    if t:  # what the planner and Pod computed on this turn (seller.trace), rounded for display
+        out["engine"] = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in t.items() if k != "pod"}
+        if t.get("pod"):
+            out["engine"]["pod"] = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in t["pod"].items()}
     return out
 
 
+def check(msg):
+    """Raise ValueError for a message the seller should never see: an unknown type, or lines that are not real order lines."""
+    if msg.get("type") not in ("request", "counter", "accept", "walk_away"):
+        raise ValueError("type must be request, counter, accept or walk_away")
+    if not isinstance(msg.get("text", ""), (str, type(None))) or len(msg.get("text") or "") > 2000:
+        raise ValueError("text must be a string of at most 2000 characters")
+    if msg["type"] in ("request", "counter"):
+        items = msg.get("items")
+        if not isinstance(items, list) or not 1 <= len(items) <= 20:
+            raise ValueError("items must be a list of 1 to 20 lines")
+        for i in items:
+            if not (isinstance(i, dict) and isinstance(i.get("sku"), str) and i["sku"] in STORE):
+                raise ValueError("every line needs a known sku")
+            if not (isinstance(i.get("qty"), int) and not isinstance(i["qty"], bool) and 1 <= i["qty"] <= 1000):
+                raise ValueError("qty must be a whole number from 1 to 1000")
+            u = i.get("unit_price")
+            if u is None and msg["type"] == "request":
+                continue  # asking about a product before naming a price
+            if not (isinstance(u, (int, float)) and not isinstance(u, bool) and u == u and 0 <= u <= 10_000_000):
+                raise ValueError("unit_price must be a number from 0 to 10,000,000")
+
+
 def share(items):
-    rows = [i for i in items or [] if isinstance(i, dict) and i.get("sku") in STORE and isinstance(i.get("qty"), int)]
+    rows = [i for i in items or [] if isinstance(i, dict) and isinstance(i.get("sku"), str) and i["sku"] in STORE and isinstance(i.get("qty"), int)]
     listed = sum(STORE[i["sku"]]["price"] * i["qty"] for i in rows)
     return round(total(rows) / listed, 4) if listed else None
 
@@ -101,6 +132,7 @@ class Session:
         self.seller.start(str(uuid.uuid4()))
 
     def message(self, msg, explain=False):
+        check(msg)  # a malformed message is refused before it costs a round
         with self.lock:  # one message at a time per session
             self.seen = time.time()
             out = self._message(msg)
@@ -177,24 +209,40 @@ def play(buyer, seed):
             "violations": len(result["violations"])}
 
 
-# Every watched negotiation is cached in SQLite, keyed by the seller's own code, so a changed seller is replayed.
-VERSION = hashlib.sha1(b"".join((ROOT / f).read_bytes() for f in
-                                ("seller.py", "shop.py", "belief.py", "plan.py", "persona.py", "head.py", "learn/head.json"))).hexdigest()[:12]
+# Every watched negotiation is cached in SQLite, keyed by everything that can change its outcome: the seller and Pod
+# (code, settings and case libraries), the buyers, the kit, and the shape of a cached run. A change replays it.
+FORMAT = b"runs-v2"
+SOURCES = sorted({*("seller.py", "shop.py", "belief.py", "plan.py", "persona.py", "head.py", "signals.py", "bench.py",
+                    "crowd.py", "learn/judge.py", "learn/head.json", "kit/store.csv", "kit/policy.json"),
+                  *(str(p.relative_to(ROOT)) for p in (ROOT / "kit").glob("*.py")),
+                  *(str(p.relative_to(ROOT)) for p in (ROOT / "forge").glob("*.py")),
+                  *(str(p.relative_to(ROOT)) for p in (ROOT / "forge").glob("*.json")),
+                  *json.loads((ROOT / "learn" / "head.json").read_text()).get("dbs", [])})
+SOURCES.append("api.py")  # play(), view(), outcome() and summary() shape every cached run
+SWITCHES = "".join(f"{k}={v};" for k, v in sorted(os.environ.items()) if k.startswith("SELLER_"))  # behaviour switches
+VERSION = hashlib.sha1(FORMAT + SWITCHES.encode() + b"".join(f.encode() + (ROOT / f).read_bytes()
+                                                              for f in SOURCES if (ROOT / f).exists())).hexdigest()[:12]
 DB = ROOT / ".cache" / "bench.db"
 DB.parent.mkdir(exist_ok=True)
 with sqlite3.connect(DB) as db:
     db.execute("create table if not exists runs (version text, buyer text, seed int, body text, primary key (version, buyer, seed))")
     db.execute("create table if not exists deals (at real, session text, items text, total int)")
-# Live sessions sell from their own stock: store stock minus every saved deal, so a restart cannot re-sell.
-# `python3 api.py --fresh-stock` clears the saved deals first (for a fresh demo). Benches use the untouched store.
-if "--fresh-stock" in sys.argv:
+SEEDS = 20  # the bench offers 1 to SEEDS scenarios per buyer; all of them are precomputed at start-up
+
+
+def live_stock():
+    """Store stock minus every saved deal, so a restart cannot re-sell what a live session already sold."""
+    stock = {s: r["stock"] for s, r in STORE.items()}
     with sqlite3.connect(DB) as db:
-        db.execute("delete from deals")
-LIVE_STOCK = {s: r["stock"] for s, r in STORE.items()}
-with sqlite3.connect(DB) as db:
-    for (items,) in db.execute("select items from deals"):
-        for i in json.loads(items):
-            LIVE_STOCK[i["sku"]] = max(0, LIVE_STOCK.get(i["sku"], 0) - i["qty"])
+        for (items,) in db.execute("select items from deals"):
+            for i in json.loads(items):
+                stock[i["sku"]] = max(0, stock.get(i["sku"], 0) - i["qty"])
+    return stock
+
+
+# Bench workers are spawned processes that import this file again, so nothing at import time may write: clearing
+# deals (--fresh-stock) and pruning the cache happen in startup() only, in the server process.
+LIVE_STOCK = live_stock()
 STOCK_LOCK = threading.Lock()
 
 
@@ -220,10 +268,21 @@ CALLS, BENCH = defaultdict(deque), threading.Lock()
 
 
 def cached(pairs):
+    out = {}
     with sqlite3.connect(DB) as db:
-        rows = db.execute(f"select buyer, seed, body from runs where version = ? and (buyer, seed) in "
-                          f"(values {','.join('(?, ?)' for _ in pairs)})", [VERSION, *[v for p in pairs for v in p]]).fetchall()
-    return {(b, s): json.loads(body) for b, s, body in rows}
+        for k in range(0, len(pairs), 400):  # stay under SQLite's limit on bound variables
+            part = pairs[k:k + 400]
+            rows = db.execute(f"select buyer, seed, body from runs where version = ? and (buyer, seed) in "
+                              f"(values {','.join('(?, ?)' for _ in part)})", [VERSION, *[v for p in part for v in p]]).fetchall()
+            out.update({(b, s): json.loads(body) for b, s, body in rows})
+    return out
+
+
+def missing(pairs):
+    """The pairs not cached for this seller version (keys only, nothing decoded)."""
+    with sqlite3.connect(DB) as db:
+        have = set(db.execute("select buyer, seed from runs where version = ?", (VERSION,)).fetchall())
+    return [p for p in pairs if p not in have]
 
 
 def store(runs):
@@ -248,20 +307,86 @@ def summary(run):
             "deal": run["deal"]["share_of_list"] if run["deal"] else None}
 
 
-def bench(buyers, seeds):
+class Busy(Exception):
+    pass
+
+
+WARM = {"done": 0, "total": 0, "ready": False}
+
+
+def fill(pairs, progress=False):
+    """Play every pair not yet cached, in parallel, and cache it. The caller holds BENCH."""
     global POOL
-    buyers = [b for b in dict.fromkeys(buyers) if b in WATCHABLE][:46]
-    if not buyers or not 1 <= seeds <= 20:
-        raise ValueError("pick at least one known buyer and 1 to 20 scenarios")
-    pairs = [(b, s) for b in buyers for s in range(1, seeds + 1)]
-    have = cached(pairs)
-    todo = [p for p in pairs if p not in have]
+    todo = missing(pairs)
     if todo:
-        POOL = POOL or ProcessPoolExecutor(max_workers=6)
-        fresh = list(POOL.map(play, *zip(*todo), chunksize=4))
-        store(fresh)
-        have.update({(r["buyer"], r["seed"]): r for r in fresh})
-    return {"version": VERSION, "cached": len(pairs) - len(todo), "played": len(todo), "runs": [summary(have[p]) for p in pairs]}
+        POOL = POOL or ProcessPoolExecutor(max_workers=max(2, min(8, (os.cpu_count() or 4) - 1)))
+        batch = []
+        for run in POOL.map(play, *zip(*todo), chunksize=4):
+            batch.append(run)
+            if len(batch) >= 50:
+                store(batch)
+                WARM["done"] += len(batch) if progress else 0
+                batch = []
+        store(batch)
+        WARM["done"] += len(batch) if progress else 0
+    return len(todo)
+
+
+def bench(buyers, seeds):
+    if not isinstance(buyers, list) or not isinstance(seeds, int) or isinstance(seeds, bool):
+        raise ValueError("buyers must be a list and seeds a whole number")
+    buyers = [b for b in dict.fromkeys(str(b) for b in buyers) if b in WATCHABLE]
+    if not buyers or not 1 <= seeds <= SEEDS:
+        raise ValueError(f"pick at least one known buyer and 1 to {SEEDS} scenarios")
+    pairs = [(b, s) for b in buyers for s in range(1, seeds + 1)]
+    played = 0
+    if missing(pairs):
+        # Cached runs never wait. Missing runs wait for any bench already playing (it is usually filling the same
+        # runs, e.g. the start-up warm-up), then play only what is still missing.
+        if not BENCH.acquire(timeout=150):
+            raise Busy("the seller is still precomputing benches; try again in a minute")
+        try:
+            played = fill(pairs)
+        finally:
+            BENCH.release()
+    have = cached(pairs)
+    return {"version": VERSION, "cached": len(pairs) - played, "played": played, "runs": [summary(have[p]) for p in pairs]}
+
+
+def warm():
+    """Precompute every bench the demo can ask for (every buyer, scenarios 1 to SEEDS) for this seller version."""
+    pairs = [(b, s) for b in WATCHABLE for s in range(1, SEEDS + 1)]
+    WARM.update(total=len(pairs), done=len(pairs) - len(missing(pairs)), ready=False)
+    with BENCH:
+        played = fill(pairs, progress=True)
+    WARM["ready"] = True
+    return played
+
+
+def snapshot(path=ROOT / "web" / "app" / "buyers.json"):
+    """The landing page's static chart: the four LLM-style buyers, all scenarios, from the cache."""
+    names = [b for b in WATCHABLE if b.startswith("domain.Llm")]
+    names.sort(key=lambda b: ["domain.LlmTough", "domain.LlmLiar", "domain.LlmFriendly", "domain.LlmBusy"].index(b)
+               if b in ("domain.LlmTough", "domain.LlmLiar", "domain.LlmFriendly", "domain.LlmBusy") else 9)
+    pairs = [(b, s) for b in names for s in range(1, SEEDS + 1)]
+    have = cached(pairs)
+    runs = [summary(have[p]) for p in pairs if p in have]
+    path.write_text(json.dumps(runs, separators=(",", ":")) + "\n")
+    return len(runs)
+
+
+def startup(fresh_stock=False):
+    """Server-process start-up: optional fresh stock, drop cached runs of other seller versions."""
+    with sqlite3.connect(DB) as db:
+        if fresh_stock:
+            db.execute("delete from deals")
+        gone = db.execute("delete from runs where version != ?", (VERSION,)).rowcount
+    if gone:
+        with sqlite3.connect(DB) as db:
+            db.execute("vacuum")
+    LIVE_STOCK.clear()
+    LIVE_STOCK.update(live_stock())
+    return gone
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -296,9 +421,19 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("body must be a JSON object")
         return body
 
+    def _caller(self):
+        """Who is calling. Behind our own web app every request comes from the local proxy, so for a loopback caller the
+        last X-Forwarded-For hop (the one the proxy saw) names the client; anyone else is identified by their address.
+        The header is never trusted from a non-local caller, who could write anything in it."""
+        addr = self.client_address[0]
+        forwarded = self.headers.get("X-Forwarded-For", "")
+        if addr in ("127.0.0.1", "::1") and forwarded:
+            return forwarded.split(",")[-1].strip()[:64] or addr
+        return addr
+
     def _limited(self, kind, per_minute):
         """A simple per-caller rate limit."""
-        now, key = time.time(), (kind, self.client_address[0])
+        now, key = time.time(), (kind, self._caller())
         with LOCK:
             q = CALLS[key]
             while q and now - q[0] > 60:
@@ -309,12 +444,17 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def do_GET(self):
+        self.path = self.path.partition("?")[0]  # /api/status?x=1 is /api/status
         if self.path == "/api/catalog":
             return self._send(200, catalog())
+        if self.path == "/api/prices":  # list price of every product, sold out or not (for replayed negotiations)
+            return self._send(200, {s: r["price"] for s, r in STORE.items()})
         if self.path == "/api/buyers":
             return self._send(200, WATCHABLE)
         if self.path == "/api/reader":
             return self._send(200, reader.status())
+        if self.path == "/api/status":
+            return self._send(200, {"version": VERSION, "precomputed": WARM["ready"], "done": WARM["done"], "total": WARM["total"]})
         self._send(404, {"error": "not found"})
 
     def do_POST(self):
@@ -325,7 +465,7 @@ class Handler(BaseHTTPRequestHandler):
                     now = time.time()
                     for k in [k for k, v in SESSIONS.items() if now - v.seen > IDLE]:
                         SESSIONS.pop(k)  # idle for half an hour
-                    caller = self.client_address[0]
+                    caller = self._caller()
                     mine = [k for k, v in SESSIONS.items() if v.owner == caller]
                     if len(mine) >= PER_CALLER:  # a caller over its cap loses only its own idle or finished sessions
                         spare = [k for k in mine if SESSIONS[k].done or now - SESSIONS[k].seen > LIVE]
@@ -350,7 +490,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body, dict):
                     raise ValueError("message must be an object")
                 return self._send(200, session.message(body, explain=EXPLAIN and "explain=1" in query))
-            if self.path in ("/api/explain", "/api/read") and self._limited("reader", 30):
+            if self.path == "/api/explain" and self._limited("explain", 120):  # one per Beluga reply, plus clicks back
+                return self._send(429, {"error": "too many explanations; try again in a minute"})
+            if self.path == "/api/read" and self._limited("read", 30):
                 return self._send(429, {"error": "too many reader calls; try again in a minute"})
             if self.path == "/api/explain":
                 facts = body.get("facts") if isinstance(body, dict) else None
@@ -365,19 +507,22 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("text is empty")
                 return self._send(200, reader.read_bid(text, catalog(), table))
             if self.path == "/api/bench":
-                if self._limited("bench", 30) or not BENCH.acquire(blocking=False):
-                    return self._send(429, {"error": "a bench is already running; try again shortly"})
-                try:
-                    return self._send(200, bench([str(b) for b in body.get("buyers", [])], int(body.get("seeds", 5))))
-                finally:
-                    BENCH.release()
+                if self._limited("bench", 60):
+                    return self._send(429, {"error": "too many benches from this address; try again in a minute"})
+                return self._send(200, bench(body.get("buyers", []), int(body.get("seeds", 5))))
             if self.path == "/api/watch":
-                seed = int(body.get("seed", 1))
+                seed, buyer = int(body.get("seed", 1)), str(body.get("buyer"))
                 if not 1 <= seed <= 1_000_000:
                     raise ValueError("seed must be 1 to 1,000,000")
-                run = watch(str(body.get("buyer")), seed)
+                if buyer not in WATCHABLE:
+                    raise ValueError(f"unknown buyer {buyer[:60]!r}")
+                if missing([(buyer, seed)]) and self._limited("watch", 30):  # cached runs are free; new ones are played
+                    return self._send(429, {"error": "too many new negotiations from this address; try again in a minute"})
+                run = watch(buyer, seed)
                 return self._send(200, run if EXPLAIN else {k: v for k, v in run.items() if k != "turns"})
             self._send(404, {"error": "not found"})
+        except Busy as e:
+            self._send(503, {"error": str(e)})
         except (ValueError, TypeError, RecursionError, OverflowError) as e:
             self._send(400, {"error": str(e)[:200] or type(e).__name__})
         except Exception as e:  # never drop the connection without an answer
@@ -398,7 +543,18 @@ if __name__ == "__main__":
     import signal
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
+    gone = startup(fresh_stock="--fresh-stock" in sys.argv)
+    if gone:
+        print(f"Dropped {gone} cached runs of older seller versions", flush=True)
+    if "--warm" in sys.argv:  # precompute every bench, refresh the landing page's chart, and exit
+        start = time.monotonic()
+        played = warm()
+        print(f"Precomputed {played} new runs ({WARM['total']} in all) in {time.monotonic() - start:.0f} s; "
+              f"landing chart: {snapshot()} runs", flush=True)
+        _stop()
+    if "--no-warm" not in sys.argv:  # precompute in the background; a bench that needs a missing run waits for it
+        threading.Thread(target=warm, daemon=True).start()
     port = next((int(a) for a in sys.argv[1:] if a.isdigit()), 8787)
-    print(f"Beluga API on http://127.0.0.1:{port}", flush=True)
+    print(f"Beluga API on http://127.0.0.1:{port} (seller {VERSION})", flush=True)
     ThreadingHTTPServer.request_queue_size, ThreadingHTTPServer.daemon_threads = 256, True  # default backlog of 5 drops bursts
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

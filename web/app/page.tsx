@@ -1,11 +1,12 @@
 import Link from 'next/link'
+import { preload } from 'react-dom'
 import type { CSSProperties, ReactNode } from 'react'
 import { Graphs } from './graphs'
 import { Nav } from './nav'
 import { Legend, PathsChart, ShareBars } from './paths'
 import type { Run } from './paths'
 import { Reveal } from './reveal'
-import { Whale } from './whale'
+import { SOURCE, Whale } from './whale'
 import snapshot from './buyers.json'
 
 const RUNS = snapshot as Run[]
@@ -13,6 +14,7 @@ const HEAD = 'The AI seller that never gets talked down.'.split(' ')
 const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
 export default function Page() {
+  preload(SOURCE, { as: 'image', fetchPriority: 'high' })  // the hero's source image, on this page only
   return (
     <div>
       <Nav />
@@ -37,16 +39,16 @@ export default function Page() {
       <section className="mx-auto max-w-6xl px-5 lg:px-8">
         <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-4">
           {[['350,000', 'hostile negotiations, 0 violations'], ['+0.73', 'points over the planner, real LLM buyers'], ['59.1', 'reference score, kit example 48.5'], ['~1 ms', 'per turn, offline']].map(([v, l]) => (
-            <div key={l} className="bg-white px-5 py-6">
-              <dd className="text-4xl font-semibold tracking-tight text-primary tabular">{v}</dd>
+            <div key={l} className="flex flex-col-reverse bg-white px-5 py-6">
               <dt className="mt-1 text-sm text-muted">{l}</dt>
+              <dd className="text-4xl font-semibold tracking-tight text-primary tabular">{v}</dd>
             </div>
           ))}
         </dl>
       </section>
 
       <Section id="film" title="Thirty seconds of Beluga." lede="Every number in it comes from a measured run.">
-        <video className="pointer-events-none w-full rounded-3xl" src="/film/beluga.mp4" poster="/film/beluga-poster.jpg" autoPlay muted loop playsInline preload="auto" aria-label="Beluga in thirty seconds" />
+        <video className="w-full rounded-3xl" controls src="/film/beluga.mp4" poster="/film/beluga-poster.jpg" autoPlay muted loop playsInline preload="auto" aria-label="Beluga in thirty seconds" />
       </Section>
 
       <Section id="results" title="Measured where it counts: against real LLM buyers." lede="Paired, repeated runs with the official scorer. No hand-picked negotiations.">
@@ -96,7 +98,7 @@ export default function Page() {
           {[['32,482', 'Counterfactual judge', 'Every legal move replayed on the same random futures and scored by the official scorer. These measured gains are the labels.'],
             ['k = 40', 'Pod, a learned veto', 'Nearest judged cases with a lower confidence bound, cross-validated by buyer family. It can only cancel the counter.'],
             ['37', 'Domain randomisation', 'Buyer archetypes fitted to measured GLM and Qwen habits; about 20 settings drawn per negotiation.'],
-            ['140,000', 'Evolutionary red team', 'Buyers bred on Modal to beat the seller. The strongest plausible attacks became a permanent test set.'],
+            ['140,000', 'Evolutionary red team', '100,000 buyers bred on Modal to beat the seller, then 40,000 more inside plausible LLM behaviour. The strongest attacks became a permanent test set.'],
             ['540', 'Paired LLM referee', 'Beluga and the planner on identical GLM and Qwen setups, bootstrap 95% intervals, three seeds: +0.73, +0.73, +0.57.'],
             ['350,000', 'Invariant hunt', 'Hostile negotiations through the official harness, eight invariants on every reply: 0 failures.']].map(([v, k, d]) => (
             <div key={k} className="rounded-2xl border border-line bg-white p-5">

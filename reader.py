@@ -63,10 +63,18 @@ def quantity(text):
     return None
 
 
-def price_from_words(text, qty, list_price):
+def _said(text, q):
+    """True when the count q is written in the message ('3 caps', 'teen', 'a pair'), not just guessed by the model ('2k' is not 2)."""
+    if q == 1:
+        return True
+    digits = re.findall(r"(?<![\d.,₹])\b(\d{1,2})\b(?![\d.,])(?!\s*(?:k|hundred|thousand|lakh|lac|sau|hazaar|hazar|rs|inr|rupees?)\b)", text.lower())
+    return str(q) in digits or q in {COUNT[w] for w in re.findall(r"[a-z]+", text.lower()) if w in COUNT and w not in ("a", "an")}
+
+
+def price_from_words(text, qty, list_price, count=None):
     """(unit price, how it was read) from the amounts written in the message, or (None, reason). Code reads numbers, not the model."""
     every = amounts(text)
-    found = sorted(a for a in every if a >= list_price * 0.02 and not (a == qty and len(every) > 1))  # stray digits and the count are not prices
+    found = sorted(a for a in every if a >= list_price * 0.02 and not (a in (qty, count) and len(every) > 1))  # stray digits and the count are not prices
     if not found:
         return None, "no price in the message"
     if len(found) == 2 and qty > 1 and found[1] == found[0] * qty:
@@ -303,22 +311,26 @@ def _score(text, product):
     return len(words & name) + (3 if product["sku"].lower() in text.lower() else 0)
 
 
-def _lines(text, skus, by_sku, on_table, said_qty):
+def _lines(text, skus, by_sku, on_table, said_qty, count=None):
     """Order lines for these products, with prices read from the words; one amount for several lines is split by list price."""
     qty = {s: (said_qty if said_qty and len(skus) == 1 else on_table.get(s, said_qty or 1)) for s in skus}
     qty = {s: min(q, max(1, by_sku[s]["stock"])) for s, q in qty.items()}
     listed = sum(by_sku[s]["price"] * q for s, q in qty.items())
     if len(skus) == 1:
-        unit, how = price_from_words(text, qty[skus[0]], by_sku[skus[0]]["price"])
+        unit, how = price_from_words(text, qty[skus[0]], by_sku[skus[0]]["price"], count)
         return ([{"sku": skus[0], "qty": qty[skus[0]], "unit_price": int(unit), "read_as": how}] if unit else []), how
-    found = sorted(a for a in amounts(text) if a >= listed * 0.02)
+    every = amounts(text)
+    found = sorted(a for a in every if a >= listed * 0.02 and not (a == count and len(every) > 1))
     if not found:
         return [], "no price in the message"
     if len(found) > 1:
         return [], f"several prices ({', '.join(f'₹{v:,}' for v in found)}); which is your bid?"
     share = found[0] / listed
-    return [{"sku": s, "qty": q, "unit_price": int(by_sku[s]["price"] * share), "read_as": "a total for the basket"}
-            for s, q in qty.items()], "a total for the basket"
+    lines = [{"sku": s, "qty": q, "unit_price": int(round(by_sku[s]["price"] * share)), "read_as": "a total for the basket"}
+             for s, q in qty.items()]
+    left = found[0] - sum(l["qty"] * l["unit_price"] for l in lines)  # rounding: the last line takes what is left over
+    lines[-1]["unit_price"] = max(1, lines[-1]["unit_price"] + left // lines[-1]["qty"])
+    return lines, "a total for the basket"
 
 
 def prices_in(text, how):
@@ -331,13 +343,16 @@ def read_bid(text, catalog, on_table=None):
     on_table = on_table or {}
     by_sku = {p["sku"]: p for p in catalog}
     said_qty = quantity(text)
-    digits = re.search(r"\b(\d{1,2})\s*(?:x\s*)?[a-z]", text.lower())
-    said_qty = said_qty or (int(digits.group(1)) if digits and int(digits.group(1)) <= 20 else None)
+    # "2 dresses", "3x caps": a small count before a word; never part of an amount ("2k", "1.8k", "18 hundred", "4 lakh")
+    digits = re.search(r"(?<![\d.,₹])\b(\d{1,2})(?![\d.,])\s*(?:x\s*)?(?!(?:k|hundred|thousand|lakh|lac|sau|hazaar|hazar|rs|inr|rupees?)\b)[a-z]",
+                       text.lower())
+    count = int(digits.group(1)) if digits else None  # the written count, even a large one, is never a price
+    said_qty = said_qty or (count if count and count <= 20 else None)
     table = [s for s in on_table if s in by_sku]
     best_table = max((_score(text, by_sku[s]) for s in table), default=-1)
     best_other = max((_score(text, p) for p in catalog if p["sku"] not in on_table), default=0)
     if table and best_table >= best_other:  # a bid on what is already on the table: no model needed
-        items, how = _lines(text, table, by_sku, on_table, said_qty)
+        items, how = _lines(text, table, by_sku, on_table, said_qty, count)
         note = "" if items else (how[0].upper() + how[1:] if how.startswith("several") else "Add a price, for example '4000 for both' or '1900 each'.")
         return {"items": items, "understood": bool(items), "note": note, "prices": prices_in(text, how),
                 "source": "read from your words", "seconds": 0}
@@ -362,13 +377,25 @@ def read_bid(text, catalog, on_table=None):
     if not picked and ranked and _score(text, ranked[0]) > 0 and (len(ranked) < 2 or _score(text, ranked[0]) > _score(text, ranked[1])):
         data = {"understood": True, "lines": [{"sku": ranked[0]["sku"], "qty": said_qty}]}  # one product clearly matches the words
     items, notes = [], []
+    named = list(dict.fromkeys(l.get("sku") for l in data.get("lines") or [] if l.get("sku") in by_sku))
+    if len(named) > 1:  # several products, one amount: a total for the basket, split by list price (never one price per line)
+        qty = {s: next((l["qty"] for l in data["lines"] if l.get("sku") == s and isinstance(l.get("qty"), int) and l["qty"] > 0
+                        and _said(text, l["qty"])),
+                       on_table.get(s, 1)) for s in named}
+        items, how = _lines(text, named, by_sku, qty, None, count)
+        note = "" if items else (how[0].upper() + how[1:] if how.startswith("several") else "Add a price, for example '4000 for both'.")
+        return {"items": items, "understood": bool(items), "note": note, "options": [], "prices": prices_in(text, how),
+                "source": source, "seconds": seconds}
     for line in data.get("lines") or []:
         sku = line.get("sku")
         if sku not in by_sku:
             continue
-        qty = said_qty or (line.get("qty") if isinstance(line.get("qty"), int) and line["qty"] > 0 else on_table.get(sku, 1))
-        qty = min(qty, max(1, by_sku[sku]["stock"]))
-        unit, how = price_from_words(text, qty, by_sku[sku]["price"])  # the price comes from the words, never the model
+        model_qty = line.get("qty") if isinstance(line.get("qty"), int) and 0 < line["qty"] <= 99 and _said(text, line["qty"]) else None
+        wanted = said_qty or (count if count and count <= 99 else None) or model_qty or on_table.get(sku, 1)
+        qty = min(wanted, max(1, by_sku[sku]["stock"]))
+        unit, how = price_from_words(text, wanted, by_sku[sku]["price"], count)  # the price comes from the words, never the model
+        if unit and qty < wanted:
+            notes.append(f"only {qty} in stock, so the bid is for {qty} at the same price each")
         if unit is None or unit <= 0:
             notes.append(how if how.startswith("several") else f"no price was given for {by_sku[sku]['name']}")
             continue

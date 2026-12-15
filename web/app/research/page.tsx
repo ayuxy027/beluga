@@ -52,10 +52,10 @@ export default function Research() {
           ))}
         </div>
         <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line md:grid-cols-5">
-          {[['+0.73', 'best gain over the planner'], ['32,482', 'judged decision turns'], ['61', 'simulated buyer families'], ['100,000', 'evolved attackers'], ['350,000', 'hostile negotiations']].map(([v, l]) => (
-            <div key={l} className="bg-white px-5 py-4">
-              <dd className="text-3xl font-semibold tracking-tight text-primary tabular">{v}</dd>
+          {[['+0.73', 'best gain over the planner'], ['32,482', 'judged decision turns'], ['61', 'simulated buyer families'], ['140,000', 'evolved attackers'], ['350,000', 'hostile negotiations']].map(([v, l]) => (
+            <div key={l} className="flex flex-col-reverse bg-white px-5 py-4">
               <dt className="mt-0.5 text-sm text-muted">{l}</dt>
+              <dd className="text-3xl font-semibold tracking-tight text-primary tabular">{v}</dd>
             </div>
           ))}
         </dl>
@@ -171,13 +171,13 @@ export default function Research() {
 
           <Section id="models" kicker="Other buyer models" title="Other models and outside prompts: every feasible deal closed.">
             <Figure title="Share of the best possible score, by the model playing the buyer" note="Outside personas: five personalities written by an independent agent, never seen by us (stonewall, procurement, pressure, sentimental, cherrypicker). Claude: live through the HTTP API with secret limits, one negotiation per personality.">
-              {() => <Table head={['Buyer', 'Negotiations', 'Share of best', 'Against the kit\'s example seller']} rows={[
+              {() => <Table head={['Buyer', 'Negotiations', 'Share of best', 'Notes']} rows={[
                 ['GLM 5.3 Flash, paired referee', '360', '92%', ''],
                 ['Qwen 3.8 Flash, paired referee', '180', '89%', ''],
-                ['GLM, outside personas', '120', '89%', '48.5 against 46.2'],
-                ['Qwen, outside personas', '60', '83%', '44.0 against 43.0, 0 deadlocks against 4'],
+                ['GLM, outside personas', '120', '89%', 'vs the kit example seller: 48.5 against 46.2'],
+                ['Qwen, outside personas', '60', '83%', 'vs the kit example seller: 44.0 against 43.0, 0 deadlocks against 4'],
                 ['Claude Haiku, live API', '4', '94%', ''],
-                ['Claude Sonnet, live API', '4', '85%', '3 of 3 feasible deals'],
+                ['Claude Sonnet, live API', '4', '85%', 'closed 3 of 3 feasible deals'],
                 ['Claude Opus, live API', '4', '78%', ''],
               ]} />}
             </Figure>
@@ -295,7 +295,7 @@ function Bars({ rows, max, seen, unit = '', plus = false }: { rows: [string, num
   return (
     <div className="space-y-3">
       {rows.map(([l, v, tone], k) => (
-        <div key={l} className="grid grid-cols-[140px_1fr_56px] items-center gap-3 text-sm">
+        <div key={l} className="grid grid-cols-[96px_1fr_48px] items-center gap-3 text-sm sm:grid-cols-[140px_1fr_56px]">
           <span className="text-muted">{l}</span>
           <div className="h-6 overflow-hidden rounded-md bg-quiet">
             <div className={`h-full rounded-md ${TONE[tone]} ${ease}`} style={{ width: seen ? `${(v / max) * 100}%` : '0%', transitionDelay: `${k * 100}ms` }} />
@@ -313,7 +313,7 @@ function Stack({ parts, seen }: { parts: [string, number, string][]; seen: boole
     <div>
       <div className="flex h-11 overflow-hidden rounded-lg bg-quiet">
         {parts.map(([l, v, tone], k) => (
-          <div key={l} className={`${TONE[tone]} ${ease} flex items-center justify-center text-sm font-semibold text-white`} style={{ width: seen ? `${(v / total) * 100}%` : '0%', transitionDelay: `${k * 150}ms` }}>{v || ''}</div>
+          <div key={l} className={`${TONE[tone]} ${ease} flex items-center justify-center text-sm font-semibold ${tone === 'ice' ? 'text-ink' : 'text-white'}`} style={{ width: seen ? `${(v / total) * 100}%` : '0%', transitionDelay: `${k * 150}ms` }}>{v || ''}</div>
         ))}
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
@@ -330,7 +330,7 @@ function Forest({ rows, seen }: { rows: [string, number, number, number, boolean
     <div>
       <div className="space-y-1.5">
         {rows.map(([l, m, a, b, ship], k) => (
-          <div key={l} className="grid grid-cols-[180px_1fr_56px] items-center gap-3 text-sm">
+          <div key={l} className="grid grid-cols-[104px_1fr_48px] items-center gap-3 text-sm sm:grid-cols-[180px_1fr_56px]">
             <span className={ship ? 'font-semibold text-primary' : 'text-muted'}>{l}</span>
             <div className="relative h-8 rounded-md bg-quiet">
               <div className="absolute inset-y-0 w-px bg-ink/25" style={{ left: x(0) }} />
@@ -341,7 +341,7 @@ function Forest({ rows, seen }: { rows: [string, number, number, number, boolean
           </div>
         ))}
       </div>
-      <div className="mt-2 grid grid-cols-[180px_1fr_56px] gap-3 text-[11px] text-faint">
+      <div className="mt-2 grid grid-cols-[104px_1fr_48px] gap-3 sm:grid-cols-[180px_1fr_56px] text-[11px] text-faint">
         <span /><div className="flex justify-between"><span>−1.4</span><span>0</span><span>+1.4</span></div><span />
       </div>
     </div>
@@ -366,7 +366,7 @@ function Dumbbell({ seen }: { seen: boolean }) {
       </div>
       <div className="space-y-1.5">
         {DUMBBELL.map(([l, red, llm, ship], k) => (
-          <div key={l} className="grid grid-cols-[180px_1fr] items-center gap-3 text-sm">
+          <div key={l} className="grid grid-cols-[104px_1fr] items-center gap-3 text-sm sm:grid-cols-[180px_1fr]">
             <span className={ship ? 'font-semibold text-primary' : 'text-muted'}>{l}</span>
             <div className="relative h-9 rounded-md bg-quiet">
               <div className="absolute inset-y-0 w-px bg-ink/25" style={{ left: `${x(0)}%` }} />
@@ -379,7 +379,7 @@ function Dumbbell({ seen }: { seen: boolean }) {
           </div>
         ))}
       </div>
-      <div className="mt-2 grid grid-cols-[180px_1fr] gap-3 text-[11px] text-faint">
+      <div className="mt-2 grid grid-cols-[104px_1fr] gap-3 sm:grid-cols-[180px_1fr] text-[11px] text-faint">
         <span /><div className="flex justify-between"><span>−3.5</span><span>0</span><span>+3.5</span></div>
       </div>
     </div>

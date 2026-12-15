@@ -78,17 +78,29 @@ python3 kit/evaluate.py --seller seller.py      # reference run
 python3 test.py                                  # safety, honesty and fairness tests
 python3 learn/fuzz.py                            # protocol fuzzing
 python3 learn/hunt.py --n 2000                   # random hostile negotiations
-python3 show.py kit.manipulator 0 neg-006        # one negotiation, every move explained
+python3 show.py kit.manipulator 0 neg-002        # one negotiation, every move explained
 ```
 
 **Web app** (watch Beluga negotiate, or negotiate with it yourself):
 
 ```bash
+python3 api.py --warm                            # optional, once after a code change: precompute all 920 bench runs (~20 s)
+                                                 # and refresh the landing page's chart, then exit
 BELUGA_EXPLAIN=1 python3 api.py --fresh-stock    # API on http://127.0.0.1:8787 (localhost only). The flag lets our demo show
                                                  # Beluga's reasoning; --fresh-stock clears saved deals for a fresh demo.
-                                                 # Never set it on an API real buyers can reach.
-cd web && bun install && bun run build && bun run start   # app on http://localhost:3000 (about 4x faster than `bun run dev`)
+                                                 # Never set it on an API real buyers can reach. Without --warm first, the
+                                                 # API precomputes every bench in the background; a bench that needs a run
+                                                 # not yet played waits for it and shows progress.
+cd web && bun install && bun run build && bun run start   # app on http://localhost:3000. Demo from this production
+                                                 # build, not `bun run dev` (dev double-runs effects and is ~4x slower)
 ```
+
+Benches are cached in `.cache/bench.db`, keyed by a hash of everything that can change a negotiation (seller, Pod and
+its case libraries, buyers, kit); runs of older versions are dropped when the API starts. Every Beluga message in the
+app can be clicked to show that turn's reasoning: which layer of the pipeline decided, a price ladder (floor, the
+buyer's best bid, the estimated limit, the planner's price and the offer), the planner's expected score and its chances
+of a yes and of the buyer leaving, Pod's check of the counter, and how the estimate moved since the last turn. The
+numbers come from the seller's own trace (`seller.trace`), recorded without changing any decision.
 
 The app can explain each move in plain words and read typed bids ("two dresses for 4000"). That reader uses
 Qwen 3.8 27B on Cerebras through OpenRouter, needs `READER_OPENROUTER_KEY` in `.env`, and never sets a price: prices
@@ -102,7 +114,7 @@ in typed bids are read by code, and the person confirms the bid before it is sen
 |---|---|
 | `seller.py`, `shop.py`, `belief.py`, `plan.py`, `persona.py`, `head.py` | The seller and Pod |
 | `api.py`, `reader.py`, `web/` | HTTP API, the reader, and the web app (landing page, `/demo` with parallel benches cached in SQLite, `/research`) |
-| `film/` | The 37-second product film, made in code with Remotion (`bun run render`); every number in it is measured |
+| `film/` | The 29-second product film, made in code with Remotion (`bun run render`); every number in it is measured |
 | `test.py`, `bench.py`, `crowd.py`, `llm.py`, `shopper.py`, `trial.py` | Tests, scripted buyers and LLM buyers |
 | `learn/` | Judge, case libraries, Pod training, red team, fuzzing and hunting tools |
 | `forge/` | Scripted buyer families, domain-randomised archetypes, red-team and evolved attacks |
