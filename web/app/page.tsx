@@ -18,7 +18,7 @@ export default function Page() {
       <Nav />
 
       <header id="top" className="relative h-[calc(100svh-4rem)] min-h-[700px] overflow-hidden">
-        <Whale className="absolute inset-0" />
+        <Whale className="absolute inset-0" poster="/whale-hero.png" />
         <div aria-hidden className="pointer-events-none absolute left-0 top-0 h-[60%] w-[64%] bg-[radial-gradient(ellipse_at_30%_40%,var(--color-canvas)_40%,transparent_70%)]" />
         <div className="relative mx-auto max-w-6xl px-5 pt-[9vh] lg:px-8">
           <h1 className="max-w-[15ch] text-[clamp(2.8rem,1rem+5.2vw,6rem)] font-semibold leading-[0.93] tracking-[-0.055em]">

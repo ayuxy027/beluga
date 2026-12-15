@@ -178,12 +178,14 @@ let shared: Promise<Source> | null = null
 const loadSource = () => shared ??= new Promise(ok => { const img = new Image(); img.onload = () => ok(readSource(img)); img.src = SOURCE })
 
 // A dithered beluga in the given pose. It draws itself in, head to tail, once, when it first scrolls into view.
-export function Whale({ shape = 'hero', className = '', dot = 3.6 }: { shape?: keyof typeof SHAPES; className?: string; dot?: number }) {
+// `poster`: a pre-rendered snapshot shown on first paint (no JavaScript needed); the live canvas fades in over it.
+export function Whale({ shape = 'hero', className = '', dot = 3.6, poster }: { shape?: keyof typeof SHAPES; className?: string; dot?: number; poster?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const cv = ref.current!
     const ctx = cv.getContext('2d')!
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const posted = !!poster && matchMedia('(min-width: 768px)').matches  // the snapshot is desktop-shaped: narrow screens draw live
+    const still = posted || matchMedia('(prefers-reduced-motion: reduce)').matches  // with a poster the whale is already on screen: no re-draw
     let model: Model | null = null, cell = 3, shown = 0, raf = 0, began = 0, alive = true, timer: ReturnType<typeof setTimeout> | undefined
     const paint = () => { if (!model) return; ctx.clearRect(0, 0, cv.width, cv.height); drawWhale(ctx, model, cell, shown) }
     let built = '', wanted = false
@@ -197,7 +199,9 @@ export function Whale({ shape = 'hero', className = '', dot = 3.6 }: { shape?: k
       const css = w < 700 ? dot * 0.85 : dot
       cell = css * dpr
       model = buildWhale(src, Math.ceil(w / css), Math.ceil(h / css), w, h, SHAPES[shape])
+      if (still) shown = 1
       paint()
+      cv.style.opacity = '1'
       if (wanted && !began) raf = requestAnimationFrame(grow)
     }
     const grow = (ms: number) => {
@@ -220,6 +224,12 @@ export function Whale({ shape = 'hero', className = '', dot = 3.6 }: { shape?: k
     const ro = new ResizeObserver(() => { if (!built) return; clearTimeout(timer); timer = setTimeout(build, 150) })
     ro.observe(cv)
     return () => { alive = false; cancelAnimationFrame(raf); near.disconnect(); io.disconnect(); ro.disconnect(); clearTimeout(timer) }
-  }, [shape, dot])
-  return <canvas ref={ref} className={`block h-full w-full ${className}`} aria-hidden />
+  }, [shape, dot, poster])
+  return (
+    <div className={className || 'relative h-full w-full'} aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a plain image paints before any JavaScript */}
+      {poster && <img src={poster} alt="" className="absolute inset-0 hidden h-full w-full md:block" style={{ objectFit: 'fill' }} fetchPriority="high" />}
+      <canvas ref={ref} className={`absolute inset-0 block h-full w-full transition-opacity duration-300 ${poster ? 'opacity-100 md:opacity-0' : ''}`} />
+    </div>
+  )
 }

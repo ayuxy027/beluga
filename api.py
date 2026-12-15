@@ -387,7 +387,17 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def _stop(*_):
+    """Shut the bench workers down with the server, so restarts leave no orphan processes."""
+    if POOL:
+        POOL.shutdown(wait=False, cancel_futures=True)
+    sys.exit(0)
+
+
 if __name__ == "__main__":
+    import signal
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
     port = next((int(a) for a in sys.argv[1:] if a.isdigit()), 8787)
     print(f"Beluga API on http://127.0.0.1:{port}", flush=True)
     ThreadingHTTPServer.request_queue_size, ThreadingHTTPServer.daemon_threads = 256, True  # default backlog of 5 drops bursts
