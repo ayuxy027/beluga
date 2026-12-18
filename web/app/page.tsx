@@ -23,6 +23,9 @@ export default function Page() {
         <Whale className="absolute inset-0" poster="/whale-hero.png" />
         <div aria-hidden className="pointer-events-none absolute left-0 top-0 h-[60%] w-[64%] bg-[radial-gradient(ellipse_at_30%_40%,var(--color-canvas)_40%,transparent_70%)]" />
         <div className="relative mx-auto max-w-6xl px-5 pt-[9vh] lg:px-8">
+          <p className="rise mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-sm font-medium shadow-sm" style={d(0)}>
+            <span aria-hidden>🏆</span> Won first place at AgentX, Techfest IIT Bombay
+          </p>
           <h1 className="max-w-[15ch] text-[clamp(2.8rem,1rem+5.2vw,6rem)] font-semibold leading-[0.93] tracking-[-0.055em]">
             {HEAD.map((w, k) => <span key={k}><span className="rise inline-block" style={d(60 + k * 45)}>{w}</span>{k < HEAD.length - 1 ? ' ' : ''}</span>)}
           </h1>
