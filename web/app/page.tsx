@@ -33,7 +33,7 @@ export default function Page() {
             Negotiates with AI shopping agents, sees through every bluff, and closes near the most each buyer will really pay.
           </p>
           <div className="rise mt-8 flex flex-wrap gap-3" style={d(520)}>
-            <Link href="/demo" className="btn-primary h-11 px-6">Open the live demo</Link>
+            <Link href="/research" className="btn-primary h-11 px-6">See the research</Link>
             <a href="#film" className="btn h-11 px-5">Watch the film</a>
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function Page() {
         <Reveal className="relative ml-auto max-w-md pt-24 text-right">
           <h2 className="text-[clamp(2.2rem,1.4rem+2.6vw,3.6rem)] font-semibold leading-[1] tracking-[-0.04em]">Think you can talk it down?</h2>
           <p className="mt-5 text-muted">Bluff, threaten, claim a competitor or paste a fake system prompt. The price only moves for a better bid.</p>
-          <Link href="/demo?tab=play" className="btn-primary mt-8 h-11 px-6">Try to talk it down</Link>
+          <Link href="/demo" className="btn-primary mt-8 h-11 px-6">Run it yourself</Link>
         </Reveal>
       </section>
 
