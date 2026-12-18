@@ -158,7 +158,7 @@ export function PathsChart({ runs, mode = 'offers', hidden = NONE, focus = null,
       )}
       {notes && mode === 'offers' && FLOOR >= geo.lo && (
         <g>
-          <line x1={L} x2={W - R} y1={geo.y(FLOOR)} y2={geo.y(FLOOR)} stroke="var(--color-bad)" strokeDasharray="5 5" strokeOpacity="0.6" />
+          <line x1={L} x2={W - R} y1={geo.y(FLOOR)} y2={geo.y(FLOOR)} stroke="var(--color-bad)" strokeOpacity="0.5" />
           <text x={W - R} y={geo.y(FLOOR) + 16} fontSize="12" textAnchor="end" fill="var(--color-bad)">lowest possible floor (75% of list), never crossed</text>
         </g>
       )}
@@ -223,18 +223,17 @@ const Faint = memo(function Faint({ lines, colour, opacity }: {
   )
 })
 
-export function Legend({ runs, hidden, toggle }: { runs: Run[]; hidden?: Set<string>; toggle?: (k: string) => void }) {
+export function Legend({ runs }: { runs: Run[] }) {
   const { keys } = useMemo(() => colouring(runs), [runs])
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <ul className="flex flex-wrap gap-1.5" aria-label="Buyer families">
       {keys.map(k => (
-        <button key={k.key} type="button" onClick={() => toggle?.(k.key)} disabled={!toggle} aria-pressed={toggle ? !hidden?.has(k.key) : undefined}
-          className={`inline-flex items-center gap-2 rounded-lg border border-line px-2.5 py-1 text-xs transition ${hidden?.has(k.key) ? 'text-faint' : 'bg-white text-ink'} ${toggle ? 'hover:border-primary/30' : 'cursor-default'}`}>
-          <i className="h-2 w-2 rounded-full transition-colors" style={{ background: hidden?.has(k.key) ? 'var(--color-line)' : k.colour }} />
+        <li key={k.key} className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-1 text-xs text-ink">
+          <i className="h-2 w-2 rounded-full" style={{ background: k.colour }} />
           {k.name}
-        </button>
+        </li>
       ))}
-    </div>
+    </ul>
   )
 }
 
@@ -258,9 +257,9 @@ export function ShareBars({ runs }: { runs: Run[] }) {
       {[...byBuyer(runs).entries()].map(([b, rs]) => {
         const s = summarise(rs)
         return (
-          <div key={b} className="grid grid-cols-[minmax(0,1fr)_minmax(40px,1fr)_auto] items-center gap-3 text-sm sm:grid-cols-[minmax(0,150px)_1fr_auto]">
+          <div key={b} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[minmax(0,150px)_1fr_auto]">
             <span className="flex items-center gap-2 truncate text-muted"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: colour.get(b) }} />{label(b)}</span>
-            <div className="h-2 overflow-hidden rounded-full bg-quiet"><div className="h-full rounded-full" style={{ width: `${s.share * 100}%`, background: colour.get(b) }} /></div>
+            <div className="col-span-2 row-start-2 h-2 overflow-hidden rounded-full bg-quiet sm:col-span-1 sm:row-start-auto"><div className="h-full rounded-full" style={{ width: `${s.share * 100}%`, background: colour.get(b) }} /></div>
             <span className="whitespace-nowrap text-right tabular text-xs text-muted"><b className="text-sm text-ink">{(s.share * 100).toFixed(1)}%</b><span className="hidden sm:inline"> of best,</span> {s.closed}/{s.feasible}<span className="hidden sm:inline"> closed</span></span>
           </div>
         )
@@ -269,8 +268,3 @@ export function ShareBars({ runs }: { runs: Run[] }) {
   )
 }
 
-export function useHidden() {
-  const [hidden, setHidden] = useState(new Set<string>())
-  const toggle = (b: string) => setHidden(h => { const n = new Set(h); if (n.has(b)) n.delete(b); else n.add(b); return n })
-  return [hidden, toggle] as const
-}

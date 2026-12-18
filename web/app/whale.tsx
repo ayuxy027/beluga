@@ -163,35 +163,51 @@ export function buildWhale(src: Source, cols: number, rows: number, w: number, h
 }
 
 // Draw the dots whose position along the body is within `upto` (0..1): round, no motion.
-export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number, upto = 1, ink = '#1f5fa8') {
-  const path = new Path2D(), r = cell * 0.3, half = cell / 2
+// `near`: the cursor in canvas pixels, its radius and strength (0 to 1). Dots inside it push outward, grow and brighten.
+export type Near = { x: number; y: number; radius: number; strength: number }
+
+export function drawWhale(ctx: CanvasRenderingContext2D, m: Model, cell: number, upto = 1, ink = '#1f5fa8', near?: Near) {
+  const path = new Path2D(), lit = new Path2D(), r = cell * 0.36, half = cell / 2
+  const R = near?.radius ?? 0, R2 = R * R, push = cell * 2.2 * (near?.strength ?? 0)
   for (let k = 0; k < m.x.length; k++) {
     if (m.t[k] > upto * 1.15 - 0.15 * m.seed[k]) continue
-    const x = m.x[k] * cell + half, y = m.y[k] * cell + half
+    let x = m.x[k] * cell + half, y = m.y[k] * cell + half
+    if (near && near.strength > 0.01) {
+      const dx = x - near.x, dy = y - near.y, d2 = dx * dx + dy * dy
+      if (d2 < R2) {
+        const d = Math.sqrt(d2) || 1, f = (1 - d / R) ** 2
+        x += (dx / d) * push * f; y += (dy / d) * push * f
+        const rr = r * (1 + 0.7 * f * near.strength)
+        lit.moveTo(x + rr, y); lit.arc(x, y, rr, 0, 6.2832)
+        continue
+      }
+    }
     path.moveTo(x + r, y); path.arc(x, y, r, 0, 6.2832)
   }
   ctx.fillStyle = ink
   ctx.fill(path)
+  if (near && near.strength > 0.01) { ctx.fillStyle = '#1d6ff2'; ctx.fill(lit) }
 }
 
-let shared: Promise<Source> | null = null
-const loadSource = () => shared ??= new Promise(ok => { const img = new Image(); img.onload = () => ok(readSource(img)); img.src = SOURCE })
+let shared: Promise<Source | null> | null = null
+const loadSource = () => shared ??= new Promise(ok => { const img = new Image(); img.onload = () => ok(readSource(img)); img.onerror = () => ok(null); img.src = SOURCE })
 
 // A dithered beluga in the given pose. It draws itself in, head to tail, once, when it first scrolls into view.
-// `poster`: a pre-rendered snapshot shown on first paint (no JavaScript needed); the live canvas fades in over it.
-export function Whale({ shape = 'hero', className = '', dot = 3.6, poster }: { shape?: keyof typeof SHAPES; className?: string; dot?: number; poster?: string }) {
+// `instant`: no head-to-tail draw; the whole whale fades in once, as soon as it is built (the hero).
+// `hover`: dots part around the cursor while it is over the whale's section (pointer devices only, never with reduced motion).
+export function Whale({ shape = 'hero', className = '', dot = 3.6, instant = false, hover = false }: { shape?: keyof typeof SHAPES; className?: string; dot?: number; instant?: boolean; hover?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const cv = ref.current!
     const ctx = cv.getContext('2d')!
-    const posted = !!poster && matchMedia('(min-width: 768px)').matches  // the snapshot is desktop-shaped: narrow screens draw live
-    const still = posted || matchMedia('(prefers-reduced-motion: reduce)').matches  // with a poster the whale is already on screen: no re-draw
+    const still = instant || matchMedia('(prefers-reduced-motion: reduce)').matches
     let model: Model | null = null, cell = 3, shown = 0, raf = 0, began = 0, alive = true, timer: ReturnType<typeof setTimeout> | undefined
-    const paint = () => { if (!model) return; ctx.clearRect(0, 0, cv.width, cv.height); drawWhale(ctx, model, cell, shown) }
+    let field: Near | undefined
+    const paint = () => { if (!model) return; ctx.clearRect(0, 0, cv.width, cv.height); drawWhale(ctx, model, cell, shown, undefined, field) }
     let built = '', wanted = false
     const build = async () => {
       const src = await loadSource()
-      if (!alive) return
+      if (!alive || !src) return  // no engraving: draw nothing rather than throw
       const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight
       if (`${w}x${h}x${dpr}` === built) return  // same size: keep the model
       built = `${w}x${h}x${dpr}`
@@ -201,8 +217,8 @@ export function Whale({ shape = 'hero', className = '', dot = 3.6, poster }: { s
       model = buildWhale(src, Math.ceil(w / css), Math.ceil(h / css), w, h, SHAPES[shape])
       if (still) shown = 1
       paint()
-      cv.style.opacity = '1'
-      if (wanted && !began) raf = requestAnimationFrame(grow)
+      cv.style.opacity = '1'  // one fade-in on first build; later rebuilds (resize) are already visible
+      if (wanted && !began && !still) raf = requestAnimationFrame(grow)  // the draw-in runs once, and never for an instant whale
     }
     const grow = (ms: number) => {
       if (!began) began = ms
@@ -223,13 +239,37 @@ export function Whale({ shape = 'hero', className = '', dot = 3.6, poster }: { s
     io.observe(cv)
     const ro = new ResizeObserver(() => { if (!built) return; clearTimeout(timer); timer = setTimeout(build, 150) })
     ro.observe(cv)
-    return () => { alive = false; cancelAnimationFrame(raf); near.disconnect(); io.disconnect(); ro.disconnect(); clearTimeout(timer) }
-  }, [shape, dot, poster])
+    // cursor field: the target follows the pointer, the drawn field eases toward it; frames run only while something moves
+    let stop = () => {}
+    if (hover && matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const zone = cv.closest('header') ?? cv
+      const goal = { x: 0, y: 0, on: 0 }, cur = { x: 0, y: 0, s: 0 }
+      let loop = 0
+      const tick = () => {
+        cur.x += (goal.x - cur.x) * 0.25; cur.y += (goal.y - cur.y) * 0.25; cur.s += (goal.on - cur.s) * 0.12
+        const dpr = window.devicePixelRatio || 1
+        field = { x: cur.x, y: cur.y, radius: 90 * dpr, strength: cur.s }
+        paint()
+        const moving = Math.abs(goal.x - cur.x) + Math.abs(goal.y - cur.y) > 0.5 || Math.abs(goal.on - cur.s) > 0.01
+        loop = moving ? requestAnimationFrame(tick) : 0
+        if (!moving && goal.on === 0) { field = undefined; paint() }
+      }
+      const kick = () => { if (!loop && model) loop = requestAnimationFrame(tick) }
+      const move = (e: PointerEvent) => {
+        const b = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1
+        goal.x = (e.clientX - b.left) * dpr; goal.y = (e.clientY - b.top) * dpr
+        if (!goal.on) { cur.x = goal.x; cur.y = goal.y }
+        goal.on = 1; kick()
+      }
+      const leave = () => { goal.on = 0; kick() }
+      zone.addEventListener('pointermove', move as EventListener); zone.addEventListener('pointerleave', leave)
+      stop = () => { cancelAnimationFrame(loop); zone.removeEventListener('pointermove', move as EventListener); zone.removeEventListener('pointerleave', leave) }
+    }
+    return () => { alive = false; stop(); cancelAnimationFrame(raf); near.disconnect(); io.disconnect(); ro.disconnect(); clearTimeout(timer) }
+  }, [shape, dot, instant, hover])
   return (
     <div className={className || 'relative h-full w-full'} aria-hidden>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a plain image paints before any JavaScript */}
-      {poster && <img src={poster} alt="" className="absolute inset-0 hidden h-full w-full md:block" style={{ objectFit: 'fill' }} fetchPriority="high" />}
-      <canvas ref={ref} className={`absolute inset-0 block h-full w-full transition-opacity duration-300 ${poster ? 'opacity-100 md:opacity-0' : ''}`} />
+      <canvas ref={ref} className={`absolute inset-0 block h-full w-full ${instant ? 'opacity-0 transition-opacity duration-500 ease-out' : ''}`} />
     </div>
   )
 }

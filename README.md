@@ -1,6 +1,6 @@
 # Beluga 🐋
 
-**🏆 Beluga won first place at AgentX Challenge 2: Selling to Machines, Techfest IIT Bombay 🎉**
+**🏆 Beluga won first place at Techfest IIT Bombay 30th Edition (AgentX Challenge 2: Selling to Machines) 🎉**
 
 **Live:** [getbeluga.vercel.app](https://getbeluga.vercel.app)
 
@@ -26,6 +26,8 @@ The best possible score means selling at each buyer's hidden limit.
 
 - **Beats the planner alone** against LLM buyers on all three paired runs: +0.73, +0.73, +0.57, every 95% interval
   above zero.
+- **Full bench:** 46 buyer families, 920 negotiations: 89.2% of the best possible score, 753 of 781 feasible deals
+  closed, 0 violations.
 - **Evaluation kit:** 59.1, against 48.5 for the kit's example seller.
 - **Robustness:** 350,000 hostile negotiations and 1.3 million replies, with 0 policy or truth violations and 0 crashes.
 - **Live red teams:** every exploit they found is fixed, and none ever produced a price below the floor.
@@ -48,8 +50,9 @@ buyer message
 
 - **Counterfactual judge:** replays every turn with every legal move on the same random futures, scored by the
   official scorer. This produced 32,482 judged turns, and it found the counter.
-- **Pod:** the 40 nearest judged cases, a lower confidence bound, cross-validated by buyer family. It can only cancel
-  the counter.
+- **Pod:** exact 40-nearest-neighbour search over judged turns (weighted Euclidean distance, 27 features). It vetoes the
+  counter only when it loses by more than one standard error, and can do nothing else.
+- **Belief:** a posterior over 1,360 buyer hypotheses (limit × deadline × concession shape) each turn.
 - **Domain randomisation:** 37 buyer archetypes fitted to how real GLM and Qwen buyers behave.
 - **Evolutionary red team:** 140,000 buyers bred on Modal to beat the seller, over 1.2 million negotiations.
 - **Paired LLM referee:** nothing ships unless it wins against LLM buyers.

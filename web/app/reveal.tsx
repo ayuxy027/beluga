@@ -13,7 +13,7 @@ export function Reveal({ children, className = '', delay = 0 }: { children: Reac
     return () => io.disconnect()
   }, [])
   return (
-    <div ref={ref} className={`transition-all duration-[900ms] ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none ${seen ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'} ${className}`}
+    <div ref={ref} className={`reveal transition-all duration-[900ms] ease-[cubic-bezier(.2,.7,.2,1)] motion-reduce:transition-none ${seen ? 'translate-y-0 opacity-100' : 'translate-y-5 opacity-0'} ${className}`}
       style={{ transitionDelay: `${delay}ms` }}>
       {children}
     </div>

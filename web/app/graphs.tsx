@@ -27,9 +27,9 @@ const MODELS: [string, string, number, number][] = [
   ['Qwen 3.8 Flash', 'paired referee', 180, 0.887],
   ['GLM', 'outside personas', 120, 0.888],
   ['Qwen', 'outside personas', 60, 0.83],
-  ['Claude Haiku', 'live API', 4, 0.94],
-  ['Claude Sonnet', 'live API', 4, 0.85],
-  ['Claude Opus', 'live API', 4, 0.78],
+  ['Claude Haiku', 'via HTTP API', 4, 0.94],
+  ['Claude Sonnet', 'via HTTP API', 4, 0.85],
+  ['Claude Opus', 'via HTTP API', 4, 0.78],
 ]
 
 const BUYERS = [
@@ -54,10 +54,10 @@ export function useSeen<T extends Element>() {
 function Panel({ k, title, note, children }: { k: string; title: string; note: string; children: (seen: boolean) => ReactNode }) {
   const [ref, seen] = useSeen<HTMLDivElement>()
   return (
-    <figure ref={ref} className="flex flex-col rounded-2xl border border-line bg-white p-6">
+    <figure ref={ref} className="flex min-w-0 flex-col rounded-2xl border border-line bg-white p-6">
       <p className="eyebrow">{k}</p>
       <h3 className="mt-2 text-lg font-semibold tracking-tight">{title}</h3>
-      <div className="mt-5 flex-1">{children(seen)}</div>
+      <div className="chart-scroll mt-5 flex-1">{children(seen)}</div>
       <figcaption className="mt-4 text-xs leading-relaxed text-muted">{note}</figcaption>
     </figure>
   )
@@ -69,7 +69,7 @@ export function Graphs() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Panel k="Paired LLM referee" title="Gain over the planner alone, with 95% intervals"
-        note="Beluga and the planner face the same GLM and Qwen buyer setups (180 per run). Every interval sits above zero.">
+        note="Beluga and the planner face the same GLM and Qwen buyer setups (180 per seed). Every interval sits above zero. Seed 79 ran before the stated-price floor (+0.10 on seeds 77 and 78).">
         {seen => <GainChart seen={seen} />}
       </Panel>
       <Panel k="Against the best possible" title="Share of the best possible score, by seed and model"
@@ -86,7 +86,7 @@ export function Graphs() {
       </Panel>
       <div className="md:col-span-2">
         <Panel k="Across buyer models" title="Share of the best possible score, by the model playing the buyer"
-          note="Paired referee: our four buyer styles. Outside personas: five personalities written by an independent agent. Claude: live through the HTTP API with secret limits; small samples, every feasible deal closed. 0 violations everywhere.">
+          note="Paired referee: our four buyer styles. Outside personas: five personalities written by an independent agent. Claude: through Beluga's HTTP API with secret limits; small samples, every feasible deal closed. 0 violations everywhere.">
           {seen => <ModelBars seen={seen} />}
         </Panel>
       </div>
@@ -164,7 +164,7 @@ export function EvolveChart({ seen }: { seen: boolean }) {
         </g>
       ))}
       <path d={area} fill="var(--color-accent-soft)" className={ease} style={{ opacity: seen ? 1 : 0 }} />
-      <path d={line(EVOLVE.p90)} fill="none" stroke="var(--color-ice)" strokeWidth="1.5" strokeDasharray="4 4" className={ease} style={{ opacity: seen ? 1 : 0 }} />
+      <path d={line(EVOLVE.p90)} fill="none" stroke="var(--color-ice)" strokeWidth="1.5" className={ease} style={{ opacity: seen ? 1 : 0 }} />
       <path d={line(EVOLVE.mean)} fill="none" stroke="var(--color-primary)" strokeWidth="2.5" pathLength={1}
         strokeDasharray="1" strokeDashoffset={seen ? 0 : 1} className="transition-[stroke-dashoffset] duration-[1800ms] ease-out" />
       {EVOLVE.mean.map((v, g) => (
@@ -193,8 +193,8 @@ function BuyerChart({ seen }: { seen: boolean }) {
           <text x={L - 8} y={y(v) + 4} fontSize="11" textAnchor="end" fill="var(--color-muted)" className="tabular">{v}</text>
         </g>
       ))}
-      <line x1={L} x2={W - R} y1={y(59.1)} y2={y(59.1)} stroke="var(--color-accent)" strokeWidth="1.5" strokeDasharray="5 4" />
-      <line x1={L} x2={W - R} y1={y(48.5)} y2={y(48.5)} stroke="var(--color-muted)" strokeDasharray="2 4" />
+      <line x1={L} x2={W - R} y1={y(59.1)} y2={y(59.1)} stroke="var(--color-accent)" strokeWidth="1.5" />
+      <line x1={L} x2={W - R} y1={y(48.5)} y2={y(48.5)} stroke="var(--color-muted)" strokeOpacity="0.5" />
       {BUYERS.map((b, k) => {
         const cx = L + bw * (k + 0.5)
         return (
@@ -209,8 +209,8 @@ function BuyerChart({ seen }: { seen: boolean }) {
       })}
     </svg>
     <div className="flex gap-5 text-[11px] text-muted">
-      <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t-2 border-dashed border-accent" />Beluga overall 59.1</span>
-      <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t-2 border-dotted border-muted" />Kit example seller 48.5</span>
+      <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t-2 border-accent" />Beluga overall 59.1</span>
+      <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t-2 border-muted/50" />Kit example seller 48.5</span>
     </div>
     </>
   )
@@ -220,9 +220,9 @@ function ModelBars({ seen }: { seen: boolean }) {
   return (
     <div className="space-y-2.5">
       {MODELS.map(([name, how, n, share], k) => (
-        <div key={name + how} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_52px] items-center gap-3 text-sm sm:grid-cols-[minmax(0,280px)_1fr_64px] sm:gap-4">
-          <span className="truncate"><b className="font-medium">{name}</b> <span className="text-faint">{how}, {n}</span></span>
-          <div className="h-6 overflow-hidden rounded-md bg-quiet">
+        <div key={name + how} className="grid grid-cols-[minmax(0,1fr)_52px] items-center gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[minmax(0,280px)_1fr_64px] sm:gap-4">
+          <span className="sm:truncate"><b className="font-medium">{name}</b> <span className="text-faint">{how}, {n}</span></span>
+          <div className="col-span-2 row-start-2 h-6 overflow-hidden rounded-md bg-quiet sm:col-span-1 sm:row-start-auto">
             <div className={`h-full rounded-md ${name.startsWith('Claude') ? 'bg-ice' : 'bg-primary'} ${ease}`}
               style={{ width: seen ? `${share * 100}%` : '0%', transitionDelay: `${k * 90}ms` }} />
           </div>
