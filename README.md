@@ -2,6 +2,8 @@
 
 **🏆 Beluga won first place at AgentX Challenge 2: Selling to Machines, Techfest IIT Bombay 🎉**
 
+**Live:** [getbeluga.vercel.app](https://getbeluga.vercel.app)
+
 An AI seller that negotiates with AI buyer agents and never gets talked down: profitable, within the store's policy,
 and honest.
 
